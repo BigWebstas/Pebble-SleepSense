@@ -39,6 +39,10 @@ function reportCore() {
     var d = new Date(ms);
     return pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
+  function fmtTimeSec(ms) {
+    var d = new Date(ms);
+    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
   function fmtStamp(ms) { return fmtDate(ms) + ' ' + fmtTime(ms); }
   function fmtDur(ms) {
     var m = Math.round(ms / MIN);
@@ -336,7 +340,8 @@ function reportCore() {
       '    line [' + d.values.join(', ') + ']', '```'].join('\n');
   }
 
-  function exportMarkdown(sessions, rangeLabel, now) {
+  function exportMarkdown(sessions, rangeLabel, now, opts) {
+    var includeClips = !!(opts && opts.includeClips);
     var out = ['# SleepSense export', '',
       '**Range:** ' + rangeLabel + ' \u00b7 **Sessions:** ' + sessions.length +
       ' \u00b7 **Generated:** ' + fmtStamp(now), ''];
@@ -369,6 +374,17 @@ function reportCore() {
         chartBlock(s, 'n', 'Room noise', 'dB', null, null)].forEach(function (block) {
         if (block) out.push(block, '');
       });
+      if (includeClips && s.clips && s.clips.length) {
+        out.push('### Noise recordings', '');
+        s.clips.forEach(function (c) {
+          var meta = [];
+          if (c.peakDb !== undefined && c.peakDb !== null) meta.push('peak ' + c.peakDb + ' dB');
+          if (c.sec) meta.push(c.sec + 's');
+          var detail = meta.length ? ' (' + meta.join(' \u00b7 ') + ')' : '';
+          out.push('- ' + fmtTimeSec(c.t) + detail + ' — [' + c.file + '](' + c.file + ')');
+        });
+        out.push('');
+      }
     });
     return out.join('\n');
   }

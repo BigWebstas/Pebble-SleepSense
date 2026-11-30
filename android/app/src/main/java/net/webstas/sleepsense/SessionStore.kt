@@ -144,16 +144,38 @@ object SessionStore {
 
     /**
      * The sessions as the History report reads them: each sample carries "o2", the lowest SpO2
-     * the oximeter measured during that sample's interval, if it was on.
+     * the oximeter measured during that sample's interval, if it was on, and each session carries
+     * "clips" for any noise recordings captured during that night.
      */
     fun loadWithOximeter(context: Context): String {
         val all = JSONArray(load(context))
         val now = System.currentTimeMillis()
+        val bounds = (0 until all.length()).map { i ->
+            val session = all.getJSONObject(i)
+            val start = session.optLong("start")
+            val end = session.optLong("end").takeIf { it > 0 } ?: now
+            start to end
+        }
+        val clipsBySession = NoiseClips.matchToSessions(NoiseClips.listParsed(context), bounds)
         for (i in 0 until all.length()) {
             val session = all.getJSONObject(i)
+            val clips = clipsBySession[i]
+            if (clips.isNotEmpty()) {
+                val arr = JSONArray()
+                for (c in clips) {
+                    val item = JSONObject()
+                        .put("name", c.file.name)
+                        .put("file", NoiseClips.exportFileName(c))
+                        .put("t", c.capturedAt)
+                        .put("sec", c.durationSec)
+                    c.peakDb?.let { item.put("peakDb", it) }
+                    arr.put(item)
+                }
+                session.put("clips", arr)
+            }
             val samples = session.optJSONArray("samples") ?: continue
             if (samples.length() == 0) continue
-            val end = session.optLong("end").takeIf { it > 0 } ?: now
+            val end = bounds[i].second
             if (!session.optBoolean("open")) HrvLog.backfill(context, session.optLong("start"), end) // the waveform holds one night
             var next = 0
             for ((at, spo2) in OximeterLog.samples(context, session.optLong("start"), end)) {

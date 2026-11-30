@@ -11,6 +11,9 @@ import androidx.core.content.edit
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -41,12 +44,21 @@ enum class NoiseSensitivity(
     HIGH("high", R.string.noise_sens_high_title, R.string.noise_sens_high_desc, 10, 42, 1),
 }
 
+/** Parsed metadata for one saved noise clip (`clip_<epochMillis>_<peakDb>.wav`). */
+data class NoiseClip(
+    val file: File,
+    val capturedAt: Long,
+    val peakDb: Int?,
+    val durationSec: Int,
+)
+
 /** Settings and the saved clips. */
 object NoiseClips {
     private const val PREFS = "noise"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_SENSITIVITY = "sensitivity"
     private const val MAX_CLIPS = 30
+    private val EXPORT_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss")
 
     // Off until the user switches it on: it uses the microphone
     fun isEnabled(context: Context) =
@@ -72,6 +84,42 @@ object NoiseClips {
     fun list(context: Context): List<File> =
         dir(context).listFiles { f -> f.name.startsWith("clip_") && f.name.endsWith(".wav") }
             ?.sortedByDescending { it.name } ?: emptyList()
+
+    fun listParsed(context: Context): List<NoiseClip> = list(context).mapNotNull(::parse)
+
+    fun parse(file: File): NoiseClip? {
+        if (!file.name.startsWith("clip_") || !file.name.endsWith(".wav")) return null
+        val parts = file.nameWithoutExtension.split('_')
+        val capturedAt = parts.getOrNull(1)?.toLongOrNull() ?: return null
+        val peakDb = parts.getOrNull(2)?.toIntOrNull()
+        val durationSec = ((file.length() - 44L).coerceAtLeast(0L) / (NoiseMonitor.SAMPLE_RATE * 2)).toInt()
+        return NoiseClip(file, capturedAt, peakDb, durationSec)
+    }
+
+    /** Markdown- and filesystem-safe filename for exported clips (no spaces or parentheses). */
+    fun exportFileName(clip: NoiseClip, zone: ZoneId = ZoneId.systemDefault()): String {
+        val stamp = Instant.ofEpochMilli(clip.capturedAt).atZone(zone).format(EXPORT_STAMP)
+        val peak = clip.peakDb?.let { "-${it}db" } ?: ""
+        return "sleepsense-noise-$stamp$peak.wav"
+    }
+
+    /**
+     * Assigns each clip to at most one session `[start, end]`, oldest clip first per session.
+     * Prefers a session containing `capturedAt`; otherwise matches overlap with `[capturedAt, clipEnd]`
+     * so clips whose 5 s pre-roll started just before the session's first sample still attach.
+     */
+    fun matchToSessions(clips: List<NoiseClip>, sessions: List<Pair<Long, Long>>): List<List<NoiseClip>> {
+        val buckets = List(sessions.size) { mutableListOf<NoiseClip>() }
+        for (clip in clips) {
+            val clipStart = clip.capturedAt
+            val clipEnd = clipStart + clip.durationSec * 1000L
+            val idx = sessions.indexOfFirst { (s, e) -> clipStart in s..e }
+                .takeIf { it >= 0 }
+                ?: sessions.indexOfFirst { (s, e) -> clipEnd >= s && clipStart <= e }
+            if (idx >= 0) buckets[idx] += clip
+        }
+        return buckets.map { it.sortedBy { c -> c.capturedAt } }
+    }
 
     fun prune(context: Context) = list(context).drop(MAX_CLIPS).forEach { it.delete() }
 }
