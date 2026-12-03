@@ -455,13 +455,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:baselineAligned="false">
 
             <Button
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:id="@+id/nap_30_button"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:text="@string/nap_button_30" />
 
@@ -469,7 +470,7 @@
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:id="@+id/nap_45_button"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:text="@string/nap_button_45" />
@@ -478,7 +479,7 @@
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:id="@+id/nap_60_button"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:text="@string/nap_button_60" />

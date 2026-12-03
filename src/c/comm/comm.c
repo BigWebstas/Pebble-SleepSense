@@ -98,6 +98,7 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
 
   // Tell the phone what the watch now has, so it can stop sending the settings again
   if (target_h || smart_win || snooze_min || smart_en) {
+    ui_main_update(sleep_engine_get_session()); // show the new alarm at once
     comm_send_session_update(sleep_engine_get_session());
   }
 }

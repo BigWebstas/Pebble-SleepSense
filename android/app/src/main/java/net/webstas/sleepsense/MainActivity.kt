@@ -310,6 +310,7 @@ class MainActivity : AppCompatActivity() {
             setOnCheckedChangeListener { _, on ->
                 GlucoseLog.setEnabled(this@MainActivity, on)
                 refreshXdrip()
+                if (on) fetchXdrip()
             }
         }
         id<MaterialSwitch>(R.id.night_export_switch).apply {
@@ -373,6 +374,7 @@ class MainActivity : AppCompatActivity() {
         refreshBackup()
         refreshCoach()
         refreshXdrip()
+        fetchXdrip()
         refreshCalendar()
         refreshLastNight(force = true)
         handler.post(refreshLoop)
@@ -1098,11 +1100,19 @@ class MainActivity : AppCompatActivity() {
         val status = id<TextView>(R.id.xdrip_status_text)
         status.visibility = if (GlucoseLog.isEnabled(this)) View.VISIBLE else View.GONE
         val last = GlucoseLog.latest(this)
-        val broadcast = GlucoseLog.lastBroadcast(this)
+        val problem = XdripClient.problem
+        val reading = last?.let { getString(R.string.xdrip_last, it.second, android.text.format.DateUtils.getRelativeTimeSpanString(it.first)) }
         status.text = when {
-            last != null -> getString(R.string.xdrip_last, last.second, android.text.format.DateUtils.getRelativeTimeSpanString(last.first))
-            broadcast != null -> getString(R.string.xdrip_broadcast, broadcast.second, android.text.format.DateUtils.getRelativeTimeSpanString(broadcast.first))
-            else -> getString(R.string.xdrip_none_received)
+            problem != null -> listOfNotNull(getString(R.string.xdrip_problem, problem), reading).joinToString("\n")
+            else -> reading ?: getString(R.string.xdrip_waiting)
+        }
+    }
+
+    // So switching the import on shows at once whether xDrip+ answers
+    private fun fetchXdrip() {
+        kotlin.concurrent.thread {
+            XdripClient.fetch(applicationContext)
+            runOnUiThread { refreshXdrip() }
         }
     }
 

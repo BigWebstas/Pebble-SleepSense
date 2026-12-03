@@ -75,8 +75,6 @@ class AlarmBridgeService : Service() {
         if (WebhookPrefs.isEnabled(this)) webhook.start(WEBHOOK_PORT) else webhook.stop()
     }
 
-    private val xdrip = XdripReceiver()
-
     override fun onCreate() {
         super.onCreate()
         val channel = NotificationChannel("bridge", "Alarm bridge", NotificationManager.IMPORTANCE_MIN)
@@ -88,8 +86,13 @@ class AlarmBridgeService : Service() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
-        // xDrip+'s broadcast of blood sugar readings, for when it is not aimed at this package
-        ContextCompat.registerReceiver(this, xdrip, IntentFilter(XdripReceiver.ACTION), ContextCompat.RECEIVER_EXPORTED)
+        // Blood sugar from xDrip+'s web server (does nothing while the import is off)
+        thread(name = "xdrip", isDaemon = true) {
+            while (!stopped) {
+                XdripClient.fetch(this)
+                Thread.sleep(XdripClient.POLL_MS)
+            }
+        }
 
         HomeAssistant.start(this)
         syncWebhookServer()
@@ -349,6 +352,7 @@ class AlarmBridgeService : Service() {
         Backup.onTracking(this, started = false)
         AutoSummary.onTrackingStopped(this)
         PhoneAlarmSync.endNap(this)
+        thread { XdripClient.fetch(this) } // the end of the night, without waiting for the next poll
         oximeter.stop()
         if (WhiteNoisePlayer.isPlaying) {
             WhiteNoisePlayer.stop()
@@ -373,7 +377,6 @@ class AlarmBridgeService : Service() {
         monitor.stop()
         oximeter.stop()
         unregisterReceiver(alarmChanged)
-        unregisterReceiver(xdrip)
         WebhookPrefs.unregisterListener(this, webhookPrefsListener)
         webhook.stop()
         server?.close()
