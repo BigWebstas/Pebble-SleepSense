@@ -148,8 +148,12 @@ function trackingStatus() {
 }
 
 // Tell the Android app right away when tracking starts or stops (the minute poll also carries it)
-function reportStatus() {
-  phoneAlarm.fetchPhoneAlarm(function() {}, trackingStatus());
+// and tries again if the app did not answer: the end of the night must not be missed
+function reportStatus(attempt) {
+  attempt = attempt || 0;
+  phoneAlarm.fetchPhoneAlarm(function(reply) {
+    if (!reply && attempt < 5) setTimeout(function() { reportStatus(attempt + 1); }, 2000);
+  }, trackingStatus());
 }
 
 // Sends a start/stop command and repeats it until the watch reflects it: it can be lost when the
@@ -394,7 +398,9 @@ Pebble.addEventListener("appmessage", function(e) {
   }
 
   var ratingPendingVal = getDictValue(dict, "STATUS_RATING_PENDING", 10033);
+  var ratingSettled = false; // the night was just rated or left unrated
   if (ratingPendingVal !== undefined) {
+    ratingSettled = watchRatingPending === true && ratingPendingVal === 0;
     watchRatingPending = ratingPendingVal !== 0;
   }
 
@@ -421,7 +427,7 @@ Pebble.addEventListener("appmessage", function(e) {
       currentVmc = currentLight = currentSound = null;
       currentDuration = 0;
     }
-    if (wasTracking !== isTracking || isTracking) {
+    if (wasTracking !== isTracking || isTracking || ratingSettled) {
       reportStatus();
     }
     if (isTracking && sensorEnabled("mic_en")) {

@@ -22,3 +22,6 @@ void comm_request_refresh(void);
 
 //! Sends the 1-5 star rating of the night that just ended
 void comm_send_rating(uint8_t stars);
+
+//! The night was left unrated: tells the phone not to wait for a rating
+void comm_skip_rating(void);
