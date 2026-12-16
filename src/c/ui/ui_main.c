@@ -333,6 +333,9 @@ void ui_main_update(const SleepSession *session) {
     struct tm *until = localtime(&alarm->snooze_until);
     snprintf(s_alarm_buf, sizeof(s_alarm_buf), "Snoozed until %02d:%02d",
              until->tm_hour, until->tm_min);
+  } else if (alarm->enabled && smart_alarm_is_nap()) {
+    snprintf(s_alarm_buf, sizeof(s_alarm_buf), "Nap alarm %02d:%02d",
+             alarm->target_hour, alarm->target_min);
   } else if (alarm->enabled) {
     snprintf(s_alarm_buf, sizeof(s_alarm_buf), "Alarm %02d:%02d (%dm smart)",
              alarm->target_hour, alarm->target_min, alarm->window_minutes);

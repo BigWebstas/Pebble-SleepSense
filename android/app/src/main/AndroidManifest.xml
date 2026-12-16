@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.health.WRITE_HEART_RATE_VARIABILITY" />
     <!-- Alarm bridge: a loopback-only server run as a foreground service -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 needs this to talk to another app over loopback (xDrip+'s web server) -->
+    <uses-permission android:name="android.permission.USE_LOOPBACK_INTERFACE" />
     <!-- Android 17 blocks connections to other devices on the home network without this (the MQTT broker) -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Noise monitoring: microphone, only while sleep is being tracked and only if switched on -->
@@ -35,14 +37,11 @@
             <action android:name="android.intent.action.SHOW_ALARMS" />
         </intent>
         <package android:name="com.google.android.apps.healthdata" />
-        <!-- xDrip+ finds the apps that listen for its local broadcast of blood sugar readings -->
-        <intent>
-            <action android:name="com.eveningoutpost.dexdrip.BgEstimate" />
-        </intent>
     </queries>
 
     <application
         android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="SleepSense Health Bridge"
@@ -134,15 +133,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-
-        <!-- Blood sugar readings, when xDrip+ has "Broadcast locally" on and the import is switched on here -->
-        <receiver
-            android:name=".XdripReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.eveningoutpost.dexdrip.BgEstimate" />
             </intent-filter>
         </receiver>
 

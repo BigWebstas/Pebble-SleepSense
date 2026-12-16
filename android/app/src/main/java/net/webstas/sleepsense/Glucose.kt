@@ -1,15 +1,16 @@
 package net.webstas.sleepsense
 
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
+import android.util.Log
 import androidx.core.content.edit
+import org.json.JSONArray
 import java.io.File
+import java.net.HttpURLConnection
 
 /**
- * Blood sugar readings from xDrip+, which hands every new reading to other apps with its "Broadcast locally"
- * setting (Inter-app settings). They are kept, tracking or not, to be laid next to the nights in History.
- * Values are in mg/dL, as xDrip+ sends them.
+ * Blood sugar readings from xDrip+, read from its local web server (Inter-app settings, "xDrip Web Service"),
+ * the same source the PebbleXDrip watch app uses. They are kept, tracking or not, to be laid next to the
+ * nights in History. Values are in mg/dL, as xDrip+ serves them.
  */
 object GlucoseLog {
     private const val PREFS = "glucose"
@@ -26,21 +27,20 @@ object GlucoseLog {
 
     private fun file(context: Context) = File(context.filesDir, "glucose.csv")
 
-    /** Records that a broadcast came in and what became of it, as (time, note). */
-    fun noteBroadcast(context: Context, note: String) =
-        prefs(context).edit { putString("last_broadcast", "${System.currentTimeMillis()}|$note") }
-
-    fun lastBroadcast(context: Context): Pair<Long, String>? =
-        prefs(context).getString("last_broadcast", null)?.split('|', limit = 2)?.takeIf { it.size == 2 }
-            ?.let { (it[0].toLongOrNull() ?: return null) to it[1] }
-
-    /** Adds a reading ("<millis>,<mg/dL>" per line); one xDrip+ sent twice is kept once. */
+    /**
+     * Adds the readings (stored as "<millis>,<mg/dL>" per line) not already held: every fetch brings back
+     * the last day, so most are known. Implausible, future or too old ones are dropped.
+     */
     @Synchronized
-    fun add(context: Context, at: Long, mgdl: Int, now: Long = System.currentTimeMillis()) {
-        if (mgdl !in 20..600 || at > now + 5 * 60_000 || at < now - KEEP_MS) return
+    fun addAll(context: Context, readings: List<Pair<Long, Int>>, now: Long = System.currentTimeMillis()) {
         val f = file(context)
-        if (f.exists() && f.readLines().takeLast(20).any { it.substringBefore(',') == at.toString() }) return
-        f.appendText("$at,$mgdl\n")
+        val lines = if (f.exists()) f.readLines() else emptyList()
+        val known = lines.mapTo(HashSet()) { it.substringBefore(',') }
+        val fresh = readings.filter { (at, mgdl) ->
+            mgdl in 20..600 && at <= now + 5 * 60_000 && at >= now - KEEP_MS && known.add(at.toString())
+        }
+        if (fresh.isEmpty()) return
+        f.appendText(fresh.joinToString("") { (at, mgdl) -> "$at,$mgdl\n" })
         if (now - prefs(context).getLong(KEY_PRUNED, 0) > DAY_MS) {
             val kept = f.readLines().filter { (it.substringBefore(',').toLongOrNull() ?: 0) >= now - KEEP_MS }
             f.writeText(kept.joinToString("") { it + "\n" })
@@ -71,32 +71,50 @@ object GlucoseLog {
 }
 
 /**
- * Takes xDrip+'s local broadcast of a new reading, when the import is switched on. It is declared in the
- * manifest and also registered by [AlarmBridgeService] while that runs, so a broadcast that is not aimed at
- * this app's package (Android does not deliver those to a manifest receiver) still arrives. What happened to
- * the latest broadcast is kept for the settings card, so a silent import can be told from a missing one.
+ * Asks xDrip+'s web server for its readings of the last day, so any missed while the phone slept or xDrip+
+ * was away are filled in. What went wrong the last time is kept for the settings card.
  */
-class XdripReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION) return
-        if (!GlucoseLog.isEnabled(context)) {
-            GlucoseLog.noteBroadcast(context, "ignored, import is off")
-            return
-        }
-        val extras = intent.extras
-        val mgdl = (extras?.get(EXTRA_VALUE) as? Number)?.toDouble() ?: 0.0
-        val at = (extras?.get(EXTRA_TIME) as? Number)?.toLong()?.takeIf { it > 0 } ?: System.currentTimeMillis()
-        if (mgdl <= 0) {
-            GlucoseLog.noteBroadcast(context, "no reading in it (extras: ${extras?.keySet()?.joinToString { it.substringAfterLast('.') } ?: "none"})")
-            return
-        }
-        GlucoseLog.add(context, at, Math.round(mgdl).toInt())
-        GlucoseLog.noteBroadcast(context, "${Math.round(mgdl)} mg/dL")
+object XdripClient {
+    private const val URL = "http://127.0.0.1:17580/sgv.json?count=288" // a day of 5-minute readings
+    const val POLL_MS = 5 * 60_000L
+
+    /** Why the last fetch brought nothing, or null if it worked. */
+    @Volatile
+    var problem: String? = null
+        private set
+
+    /** The (time in millis, mg/dL) pairs in a sgv.json reply, oldest first; entries without both are skipped. */
+    fun parse(body: String): List<Pair<Long, Int>> {
+        val rows = JSONArray(body)
+        return (0 until rows.length()).mapNotNull { i ->
+            val row = rows.optJSONObject(i) ?: return@mapNotNull null
+            val at = row.optLong("date")
+            val mgdl = row.optInt("sgv")
+            if (at > 0 && mgdl > 0) at to mgdl else null
+        }.sortedBy { it.first }
     }
 
-    companion object {
-        const val ACTION = "com.eveningoutpost.dexdrip.BgEstimate"
-        private const val EXTRA_VALUE = "com.eveningoutpost.dexdrip.Extras.BgEstimate"
-        private const val EXTRA_TIME = "com.eveningoutpost.dexdrip.Extras.Time"
+    /** One fetch, if the import is on. Blocks on the network: not for the main thread. */
+    @Synchronized
+    fun fetch(context: Context) {
+        if (!GlucoseLog.isEnabled(context)) return
+        problem = try {
+            val connection = java.net.URL(URL).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = 5000
+                connection.readTimeout = 8000
+                if (connection.responseCode != 200) "it answered HTTP ${connection.responseCode}"
+                else {
+                    val readings = parse(connection.inputStream.bufferedReader().readText())
+                    GlucoseLog.addAll(context, readings)
+                    if (readings.isEmpty()) "it has no readings" else null
+                }
+            } finally {
+                connection.disconnect()
+            }
+        } catch (e: Exception) {
+            Log.w("XdripClient", "fetch failed: $e")
+            "could not reach it"
+        }
     }
 }

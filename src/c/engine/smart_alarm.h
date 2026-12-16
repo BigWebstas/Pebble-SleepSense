@@ -28,6 +28,9 @@ void smart_alarm_toggle(void);
 //! Cycle smart wake window duration (15m -> 30m -> 45m)
 void smart_alarm_cycle_window(void);
 
+//! True while tracking a session that will be under 2 hours at the alarm time: no early smart wake
+bool smart_alarm_is_nap(void);
+
 //! Evaluate current time and sleep stage for alarm triggering
 void smart_alarm_evaluate(SleepStage current_stage);
 

@@ -65,10 +65,16 @@ static void prv_select_handler(ClickRecognizerRef recognizer, void *context) {
   window_stack_remove(s_window, true);
 }
 
+static void prv_back_handler(ClickRecognizerRef recognizer, void *context) {
+  comm_skip_rating();
+  window_stack_remove(s_window, true);
+}
+
 static void prv_click_config_provider(void *context) {
   window_single_click_subscribe(BUTTON_ID_UP, prv_up_handler);
   window_single_click_subscribe(BUTTON_ID_DOWN, prv_down_handler);
   window_single_click_subscribe(BUTTON_ID_SELECT, prv_select_handler);
+  window_single_click_subscribe(BUTTON_ID_BACK, prv_back_handler);
 }
 
 static void prv_window_load(Window *window) {

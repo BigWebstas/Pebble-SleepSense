@@ -16,6 +16,7 @@
 #define ALARM_WAKEUP_LEAD_SEC 60 // launches the app a minute early, so it is up for the minute tick on the alarm time
 #define ALARM_CATCH_UP_SEC 180   // an alarm missed by up to this long still rings when the app comes back
 #define ALARM_RELAUNCH_SEC 20    // ...which is when the app is relaunched, if something pushed it aside at the alarm time
+#define SMART_WAKE_MIN_SESSION_SEC (2 * 3600) // a shorter session is a nap: it rings at its time, never early
 
 static SmartAlarmSettings s_settings;
 static AppTimer *s_vibe_timer = NULL;
@@ -337,6 +338,20 @@ void smart_alarm_cycle_window(void) {
   prv_save_settings();
 }
 
+bool smart_alarm_is_nap(void) {
+  if (!sleep_engine_is_tracking()) {
+    return false;
+  }
+  time_t now = time(NULL);
+  struct tm *t = localtime(&now);
+  if (!t) {
+    return false;
+  }
+  // Minutes until the alarm time next comes round
+  int diff = (s_settings.target_hour * 60 + s_settings.target_min - (t->tm_hour * 60 + t->tm_min) + 1440) % 1440;
+  return now + diff * 60 - sleep_engine_get_session()->session_start < SMART_WAKE_MIN_SESSION_SEC;
+}
+
 void smart_alarm_evaluate(SleepStage current_stage) {
   if (!s_settings.enabled || s_is_ringing) {
     return;
@@ -376,8 +391,9 @@ void smart_alarm_evaluate(SleepStage current_stage) {
   }
 
   // 1. Inside smart wake window: trigger early if user is in Light Sleep or Awake (needs tracking
-  //    to know the stage; without it the alarm rings at its time)
-  if (sleep_engine_is_tracking() && diff > 0 && diff <= s_settings.window_minutes) {
+  //    to know the stage; without it the alarm rings at its time). Not for a nap: its window would
+  //    cover most or all of it, and someone who has just lain down is still awake
+  if (sleep_engine_is_tracking() && !smart_alarm_is_nap() && diff > 0 && diff <= s_settings.window_minutes) {
     if (current_stage == SLEEP_STAGE_LIGHT || current_stage == SLEEP_STAGE_AWAKE) {
       APP_LOG(APP_LOG_LEVEL_INFO, "Smart Wake triggered! Diff: %d min, Stage: %d", diff, current_stage);
       prv_start_ringing(true);

@@ -98,6 +98,7 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
 
   // Tell the phone what the watch now has, so it can stop sending the settings again
   if (target_h || smart_win || snooze_min || smart_en) {
+    ui_main_update(sleep_engine_get_session()); // show the new alarm at once
     comm_send_session_update(sleep_engine_get_session());
   }
 }
@@ -111,15 +112,61 @@ static void prv_inbox_dropped(AppMessageResult reason, void *context) {
 static uint16_t s_send_fails = 0; // sent, but the phone did not take it
 static uint16_t s_send_busy = 0;  // not sent: the outbox was busy or the link was down
 
+// While tracking, a lost update is made up for by the next minute's. Nothing follows the end of the night
+// or its rating, so those are kept and sent again until the phone has them.
+#define RETRY_FIRST_MS 1000
+#define RETRY_MAX_MS 60000
+static bool s_idle_unsent = false;    // an update saying "not tracking" that the phone has not confirmed
+static uint8_t s_rating_unsent = 0;   // stars not yet confirmed, 0 for none
+static AppTimer *s_retry_timer = NULL;
+static uint32_t s_retry_ms = RETRY_FIRST_MS;
+
+static void prv_write_rating(uint8_t stars);
+
+static void prv_retry(void *context) {
+  s_retry_timer = NULL;
+  if (s_idle_unsent) {
+    comm_send_session_update(sleep_engine_get_session()); // first: a rating needs a finished night
+  } else if (s_rating_unsent) {
+    prv_write_rating(s_rating_unsent);
+  }
+}
+
+static void prv_schedule_retry(void) {
+  if (s_retry_timer || (!s_idle_unsent && !s_rating_unsent)) return;
+  s_retry_timer = app_timer_register(s_retry_ms, prv_retry, NULL);
+  s_retry_ms = s_retry_ms * 2 > RETRY_MAX_MS ? RETRY_MAX_MS : s_retry_ms * 2;
+}
+
 static void prv_outbox_failed(DictionaryIterator *iter, AppMessageResult reason, void *context) {
   if (s_send_fails < UINT16_MAX) s_send_fails++;
   APP_LOG(APP_LOG_LEVEL_WARNING, "AppMessage outbox failed: %d", reason);
+  prv_schedule_retry();
+}
+
+static void prv_outbox_sent(DictionaryIterator *iter, void *context) {
+  s_retry_ms = RETRY_FIRST_MS;
+  Tuple *tracking = dict_find(iter, MESSAGE_KEY_TRACKING_ACTIVE);
+  Tuple *pending = dict_find(iter, MESSAGE_KEY_STATUS_RATING_PENDING);
+  if (tracking && tracking->value->uint8 == 0 && pending &&
+      (pending->value->uint8 != 0) == sleep_engine_rating_pending()) {
+    s_idle_unsent = false;
+  }
+  if (dict_find(iter, MESSAGE_KEY_SLEEP_RATING)) {
+    s_rating_unsent = 0;
+    if (!sleep_engine_is_tracking()) {
+      sleep_engine_set_rating_pending(false); // the phone can let go of Quiet Time
+      s_idle_unsent = true;
+    }
+  }
+  prv_schedule_retry();
 }
 
 void comm_init(void) {
   app_message_register_inbox_received(prv_inbox_received);
   app_message_register_inbox_dropped(prv_inbox_dropped);
   app_message_register_outbox_failed(prv_outbox_failed);
+  app_message_register_outbox_sent(prv_outbox_sent);
 
   const uint32_t inbox_size = 256;
   const uint32_t outbox_size = 256;
@@ -128,6 +175,10 @@ void comm_init(void) {
 
 void comm_deinit(void) {
   app_message_deregister_callbacks();
+  if (s_retry_timer) {
+    app_timer_cancel(s_retry_timer);
+    s_retry_timer = NULL;
+  }
 #if defined(PBL_MICROPHONE)
   if (s_dictation_session) {
     dictation_session_destroy(s_dictation_session);
@@ -147,11 +198,14 @@ void comm_request_refresh(void) {
 
 void comm_send_session_update(const SleepSession *session) {
   if (!session) return;
+  s_idle_unsent = !session->is_tracking;
+  if (session->is_tracking) s_rating_unsent = 0; // a new night: too late to rate the last one
 
   DictionaryIterator *out_iter;
   AppMessageResult result = app_message_outbox_begin(&out_iter);
   if (result != APP_MSG_OK || !out_iter) {
     if (s_send_busy < UINT16_MAX) s_send_busy++;
+    prv_schedule_retry();
     return;
   }
 
@@ -183,7 +237,7 @@ void comm_send_session_update(const SleepSession *session) {
   dict_write_uint8(out_iter, MESSAGE_KEY_STATUS_QUIET_TIME, quiet_time_is_active() ? 1 : 0);
   dict_write_uint8(out_iter, MESSAGE_KEY_STATUS_RATING_PENDING, sleep_engine_rating_pending() ? 1 : 0);
 
-  app_message_outbox_send();
+  if (app_message_outbox_send() != APP_MSG_OK) prv_schedule_retry();
 }
 
 void comm_send_chest(uint8_t seq, const int16_t axes[][3], uint8_t count) {
@@ -200,13 +254,28 @@ void comm_send_chest(uint8_t seq, const int16_t axes[][3], uint8_t count) {
   app_message_outbox_send();
 }
 
-void comm_send_rating(uint8_t stars) {
+static void prv_write_rating(uint8_t stars) {
   DictionaryIterator *out_iter;
   if (app_message_outbox_begin(&out_iter) != APP_MSG_OK || !out_iter) {
+    prv_schedule_retry();
     return;
   }
   dict_write_uint8(out_iter, MESSAGE_KEY_SLEEP_RATING, stars);
-  app_message_outbox_send();
+  if (app_message_outbox_send() != APP_MSG_OK) prv_schedule_retry();
+}
+
+void comm_send_rating(uint8_t stars) {
+  s_rating_unsent = stars;
+  if (s_idle_unsent) {
+    prv_schedule_retry(); // the end of the night goes first
+  } else {
+    prv_write_rating(stars);
+  }
+}
+
+void comm_skip_rating(void) {
+  sleep_engine_set_rating_pending(false);
+  comm_send_session_update(sleep_engine_get_session());
 }
 
 void comm_start_voice_journal(void) {

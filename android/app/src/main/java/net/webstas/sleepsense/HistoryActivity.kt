@@ -4,15 +4,62 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
+import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.ZoneId
+
+/** Pure helpers for packaging Markdown + noise clip exports. */
+internal object HistoryExport {
+    fun sanitizeFileName(name: String, fallback: String = "sleepsense-export.md"): String {
+        val base = name.substringAfterLast('/').substringAfterLast('\\').trim()
+        return if (base.isEmpty() || base == "." || base == "..") fallback else base
+    }
+
+    /** Resolves requested clip names against real saved clips, preserving order and dropping unknowns/duplicates. */
+    fun resolveClips(available: List<NoiseClip>, requestedNames: List<String>): List<NoiseClip> {
+        val byName = available.associateBy { it.file.name }
+        val seen = HashSet<String>()
+        return requestedNames.mapNotNull { name ->
+            if (!seen.add(name)) return@mapNotNull null
+            byName[name]?.takeIf { it.file.isFile }
+        }
+    }
+
+    /** Stages the Markdown file and WAV clips into [dir] under their export names for sharing. */
+    fun stageFilesForShare(
+        dir: File,
+        filename: String,
+        markdown: String,
+        clips: List<NoiseClip>,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<File> {
+        dir.mkdirs()
+        dir.listFiles()?.forEach { it.delete() }
+        val mdFile = File(dir, sanitizeFileName(filename)).apply { writeText(markdown) }
+        val out = ArrayList<File>(clips.size + 1)
+        out += mdFile
+        for (clip in clips) {
+            val dest = File(dir, NoiseClips.exportFileName(clip, zone))
+            clip.file.copyTo(dest, overwrite = true)
+            out += dest
+        }
+        return out
+    }
+}
 
 /**
  * Sleep history graphs and the Markdown export. The page is the settings-page code from the
@@ -20,8 +67,11 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
  * and the export are identical in both places.
  */
 class HistoryActivity : AppCompatActivity() {
+    private class PendingFolderExport(val filename: String, val markdown: String, val clipNames: List<String>)
+
     private lateinit var web: WebView
     private var pendingText: String? = null
+    private var pendingFolderExport: PendingFolderExport? = null
 
     private val createDocument =
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
@@ -30,8 +80,60 @@ class HistoryActivity : AppCompatActivity() {
             val ok = uri != null && text != null && runCatching {
                 contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } != null
             }.getOrDefault(false)
-            web.evaluateJavascript("window.onSaved($ok)", null)
+            web.evaluateJavascript("window.onSaved($ok, null)", null)
         }
+
+    private val openDocumentTree =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+            val pending = pendingFolderExport
+            pendingFolderExport = null
+            if (tree == null || pending == null) {
+                web.evaluateJavascript("window.onSaved(false, null)", null)
+                return@registerForActivityResult
+            }
+            Thread {
+                val result = runCatching { writeFolderExport(tree, pending) }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val msg = result.getOrNull() ?: "Could not save files to that folder."
+                    web.evaluateJavascript("window.onSaved(${result.isSuccess}, ${JSONObject.quote(msg)})", null)
+                }
+            }.start()
+        }
+
+    private fun writeFolderExport(tree: Uri, pending: PendingFolderExport): String {
+        val folder = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val clips = HistoryExport.resolveClips(NoiseClips.listParsed(this), pending.clipNames)
+        val mdName = HistoryExport.sanitizeFileName(pending.filename)
+        val mdMime = MimeTypeMap.getSingleton().getMimeTypeFromExtension("md") ?: "text/markdown"
+        val wavMime = MimeTypeMap.getSingleton().getMimeTypeFromExtension("wav") ?: "audio/wav"
+
+        val mdDoc = DocumentsContract.createDocument(contentResolver, folder, mdMime, mdName)
+            ?: error("could not create $mdName")
+        contentResolver.openOutputStream(mdDoc)?.use { it.write(pending.markdown.toByteArray()) }
+            ?: error("could not write $mdName")
+
+        for (clip in clips) {
+            val wavName = NoiseClips.exportFileName(clip)
+            val wavDoc = DocumentsContract.createDocument(contentResolver, folder, wavMime, wavName)
+                ?: error("could not create $wavName")
+            contentResolver.openOutputStream(wavDoc)?.use { out ->
+                clip.file.inputStream().use { it.copyTo(out) }
+            } ?: error("could not write $wavName")
+        }
+
+        return if (clips.isEmpty()) {
+            "Saved $mdName."
+        } else {
+            val noun = if (clips.size == 1) "recording" else "recordings"
+            "Saved $mdName and ${clips.size} $noun."
+        }
+    }
+
+    private fun parseClipNames(json: String): List<String> = runCatching {
+        val arr = JSONArray(json)
+        (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotEmpty) }
+    }.getOrDefault(emptyList())
 
     // Called from the page's JavaScript on a background thread
     private inner class Bridge {
@@ -99,10 +201,58 @@ class HistoryActivity : AppCompatActivity() {
             runOnUiThread { startActivity(Intent.createChooser(send, "Share sleep export")) }
         }
 
+        // Shares the Markdown file alongside the selected noise recordings as multiple attachments
+        @JavascriptInterface fun shareWithClips(filename: String, text: String, clipNamesJson: String) {
+            Thread {
+                val clips = HistoryExport.resolveClips(NoiseClips.listParsed(this@HistoryActivity), parseClipNames(clipNamesJson))
+                if (clips.isEmpty()) {
+                    share(text)
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) web.evaluateJavascript("window.onShared(true, null)", null)
+                    }
+                    return@Thread
+                }
+                val outcome = runCatching {
+                    val files = HistoryExport.stageFilesForShare(File(cacheDir, "shared"), filename, text, clips)
+                    val uris = ArrayList<Uri>(files.size)
+                    for (file in files) {
+                        uris += FileProvider.getUriForFile(this@HistoryActivity, "$packageName.fileprovider", file)
+                    }
+                    Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                        type = "*/*"
+                        putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                        putExtra(Intent.EXTRA_SUBJECT, "SleepSense export")
+                        clipData = ClipData.newRawUri("SleepSense export", uris.first()).apply {
+                            uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+                        }
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val intent = outcome.getOrNull()
+                    if (intent != null) {
+                        startActivity(Intent.createChooser(intent, "Share sleep export"))
+                        web.evaluateJavascript("window.onShared(true, null)", null)
+                    } else {
+                        web.evaluateJavascript("window.onShared(false, ${JSONObject.quote("Could not prepare files to share.")})", null)
+                    }
+                }
+            }.start()
+        }
+
         @JavascriptInterface fun save(filename: String, text: String) {
             runOnUiThread {
                 pendingText = text
                 createDocument.launch(filename)
+            }
+        }
+
+        @JavascriptInterface fun saveToFolder(filename: String, text: String, clipNamesJson: String) {
+            val names = parseClipNames(clipNamesJson)
+            runOnUiThread {
+                pendingFolderExport = PendingFolderExport(filename, text, names)
+                openDocumentTree.launch(null)
             }
         }
     }
