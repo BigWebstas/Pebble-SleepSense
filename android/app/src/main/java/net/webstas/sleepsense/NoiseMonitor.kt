@@ -57,7 +57,10 @@ object NoiseClips {
     private const val PREFS = "noise"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_SENSITIVITY = "sensitivity"
-    private const val MAX_CLIPS = 30
+    private const val KEY_KEEP_DAYS = "keep_days"
+    private const val MAX_CLIPS = 100 // about 100 MB: a safety net however long clips are kept
+    const val KEEP_FOREVER = 0
+    val KEEP_DAY_CHOICES = listOf(1, 3, 7, 14, 30, KEEP_FOREVER)
     private val EXPORT_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss")
 
     // Off until the user switches it on: it uses the microphone
@@ -76,6 +79,15 @@ object NoiseClips {
 
     fun setSensitivity(context: Context, sens: NoiseSensitivity) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_SENSITIVITY, sens.id) }
+    }
+
+    /** How many days clips are kept before they are deleted; [KEEP_FOREVER] keeps them (up to the safety cap). */
+    fun keepDays(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_KEEP_DAYS, 7)
+
+    fun setKeepDays(context: Context, days: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(KEY_KEEP_DAYS, days) }
+        prune(context)
     }
 
     fun dir(context: Context) = File(context.filesDir, "clips").apply { mkdirs() }
@@ -121,7 +133,15 @@ object NoiseClips {
         return buckets.map { it.sortedBy { c -> c.capturedAt } }
     }
 
-    fun prune(context: Context) = list(context).drop(MAX_CLIPS).forEach { it.delete() }
+    /** Deletes clips older than the chosen number of days, and any beyond the newest [MAX_CLIPS]. */
+    fun prune(context: Context, now: Long = System.currentTimeMillis()) {
+        val days = keepDays(context)
+        val cutoff = if (days == KEEP_FOREVER) Long.MIN_VALUE else now - days * 86_400_000L
+        list(context).forEachIndexed { i, file ->
+            val at = parse(file)?.capturedAt ?: file.lastModified()
+            if (i >= MAX_CLIPS || at < cutoff) file.delete()
+        }
+    }
 }
 
 /**

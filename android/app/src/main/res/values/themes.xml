@@ -39,6 +39,12 @@
         <item name="android:drawableTint">?attr/colorSecondary</item>
     </style>
 
+    <!-- A group heading inside a card, e.g. "Smart home" under Connectivity -->
+    <style name="GroupHeader" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textColor">?attr/colorSecondary</item>
+        <item name="android:layout_marginTop">20dp</item>
+    </style>
+
     <style name="SectionCard" parent="Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
         <item name="cardCornerRadius">24dp</item>

@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 private const val CLAUDE_MODEL = "claude-opus-5-5"
 private const val GEMINI_MODEL = "gemini-2.5-flash"
 private const val NIGHTS = 14
+private const val LINK_NIGHTS = 3 // recent nights that also get the links between their graphs
 private const val MAX_HOLD_MS = 10L * 60_000 // a gap in the samples is unknown time, as in report-core.js
 
 enum class CoachProvider(val id: String, val titleRes: Int) {
@@ -107,6 +108,12 @@ object SleepCoach {
         device, so do not diagnose, and suggest seeing a doctor only for something that clearly warrants it (for example repeated
         low blood oxygen). Base every suggestion on the numbers you were given.
 
+        Recent nights also come with "links": correlations worked out between their graphs in 5-minute slots (r from -1 to 1,
+        only |r| of 0.3 or more is listed) and whether noise spikes were followed by waking. Look for links that repeat across
+        nights, and for patterns across nights in the per-night numbers (for example noisier nights with less deep sleep, or a
+        higher heart rate on nights rated lower). Mention the meaningful ones in the summary and build recommendations on them.
+        A correlation is not proof of cause, one night is not a pattern, and say so when a link is weak or seen only once.
+
         Reply with only one JSON object, no other text, in this shape:
         {"summary": "3-5 sentences on how they have been sleeping and any trend",
          "recommendations": ["up to 5 short, specific suggestions"],
@@ -124,6 +131,11 @@ object SleepCoach {
         comparison, the sessions before it. A session under about 2 hours is a nap. Write 3 to 5 plain sentences, no headings, lists
         or markdown: how the session went, how it compares with the earlier ones, and one practical tip. Be concrete and use the
         numbers; say so when the data is too thin to tell. It is a consumer wearable, not a medical device: do not diagnose.
+        You also get "links" for this session (correlations between its graphs in 5-minute slots, r from -1 to 1, and whether
+        noise spikes were followed by waking) and a 15-minute timeline (hr heart rate, m movement, n noise dB, o2 SpO2 %,
+        br breaths/min, hrv ms, g blood sugar mg/dL). Look for how the graphs relate, such as noise or a rising heart rate
+        before waking, or SpO2 dips during deep sleep, and say what stands out. A correlation is not proof of cause; say when a
+        link is weak.
     """.trimIndent()
 
     /** Finished sessions, oldest first, with the oximeter and imported blood sugar laid into their samples. */
@@ -171,7 +183,12 @@ object SleepCoach {
     fun digest(context: Context, now: Long = System.currentTimeMillis()): String {
         val zone = ZoneId.systemDefault()
         val finished = finishedSessions(context)
-        val lines = finished.takeLast(NIGHTS).map { line(it) }
+        val recent = finished.takeLast(NIGHTS)
+        val lines = recent.mapIndexed { i, s ->
+            // Links for the last few nights only, so the request stays small
+            val links = if (i >= recent.size - LINK_NIGHTS) SessionPatterns.links(s) else emptyList()
+            line(s) + if (links.isEmpty()) "" else "\n  links: " + links.joinToString("; ")
+        }
         val alarm = PhoneAlarmSync.phoneAlarm(context)?.let { "%02d:%02d".format(it.first, it.second) } ?: "none"
         val window = PhoneAlarmSync.smartWindowMinutes(context)?.let { "$it min" } ?: "unknown"
         val snooze = PhoneAlarmSync.snoozeMinutes(context)?.let { if (it == 0) "off" else "$it min" } ?: "unknown"
@@ -198,6 +215,13 @@ object SleepCoach {
         val user = buildString {
             appendLine("This session:")
             appendLine(line(session))
+            val links = SessionPatterns.links(session)
+            appendLine()
+            appendLine(if (links.isEmpty()) "Links: too little data to tell." else "Links between its graphs:")
+            links.forEach { appendLine("- $it") }
+            appendLine()
+            appendLine("Timeline (15 min):")
+            SessionPatterns.timeline(session).forEach { appendLine(it) }
             if (earlier.isNotEmpty()) {
                 appendLine()
                 appendLine("The sessions before it, oldest first:")

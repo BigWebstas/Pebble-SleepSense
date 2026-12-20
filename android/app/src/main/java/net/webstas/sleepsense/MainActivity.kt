@@ -201,6 +201,7 @@ class MainActivity : AppCompatActivity() {
             setIcon(R.drawable.ic_tune)
             setOnClickListener { chooseNoiseSensitivity() }
         }
+        id<Button>(R.id.noise_keep_button).setOnClickListener { chooseNoiseKeepDays() }
         id<MaterialSwitch>(R.id.oximeter_switch).apply {
             isChecked = OximeterLog.isEnabled(this@MainActivity)
             setOnCheckedChangeListener { _, on ->
@@ -269,6 +270,7 @@ class MainActivity : AppCompatActivity() {
                 if (!on) CalendarSync.setEnabled(this@MainActivity, false)
                 else if (CalendarSync.hasPermission(this@MainActivity)) enableCalendarSync()
                 else requestCalendar.launch(CalendarSync.PERMISSIONS)
+                refreshCalendar()
             }
         }
         id<Button>(R.id.calendar_button).setOnClickListener {
@@ -326,10 +328,17 @@ class MainActivity : AppCompatActivity() {
         refreshNightExport()
         id<View>(R.id.last_night_body).setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
         setupCards()
+        refreshUpdate() // again now the cards exist: an update notice unfolds its card
         attachHaptics(id(R.id.root))
     }
 
-    /** Section cards fold up on a tap of their header (remembered), and slide in when the screen opens. */
+    // Unfolds an advanced card from code (the update notice), by the card it sits in
+    private val unfoldCard = HashMap<MaterialCardView, () -> Unit>()
+
+    /**
+     * Section cards fold up on a tap of their header, and slide in when the screen opens. The main cards remember
+     * whether they were folded; the advanced ones always start folded.
+     */
     private fun setupCards() {
         val content = id<LinearLayout>(R.id.content)
         val cards = (content.children + id<LinearLayout>(R.id.advanced_box).children).filterIsInstance<MaterialCardView>()
@@ -344,14 +353,14 @@ class MainActivity : AppCompatActivity() {
                 val chevron = AppCompatResources.getDrawable(this, if (collapsed) R.drawable.ic_expand_more else R.drawable.ic_expand_less)
                 header.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, chevron, null)
             }
-            // The advanced cards start folded, all but Live Readings
-            val foldedByDefault = card.parent === id<LinearLayout>(R.id.advanced_box) && header.id != R.id.live_section_label
-            render(UiPrefs.isCollapsed(this, key, foldedByDefault))
+            val advanced = card.parent === id<LinearLayout>(R.id.advanced_box)
+            render(advanced || UiPrefs.isCollapsed(this, key, false))
+            if (advanced) unfoldCard[card] = { render(false) }
             header.setOnClickListener {
                 val collapse = body.visibility == View.VISIBLE
                 TransitionManager.beginDelayedTransition(content)
                 render(collapse)
-                UiPrefs.setCollapsed(this, key, collapse)
+                if (!advanced) UiPrefs.setCollapsed(this, key, collapse)
             }
         }
         val rise = 24 * resources.displayMetrics.density
@@ -688,6 +697,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshCalendar() {
+        id<Button>(R.id.calendar_button).visibility = if (CalendarSync.isEnabled(this)) View.VISIBLE else View.GONE
         id<Button>(R.id.calendar_button).text = getString(
             R.string.calendar_choose_button,
             CalendarSync.calendarName(this) ?: getString(R.string.calendar_none),
@@ -696,6 +706,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun enableCalendarSync() {
         CalendarSync.setEnabled(this, true)
+        refreshCalendar()
         if (CalendarSync.calendarName(this) == null) chooseCalendar() else syncCalendar()
     }
 
@@ -794,6 +805,8 @@ class MainActivity : AppCompatActivity() {
                     setIcon(R.drawable.ic_expand_less)
                 }
             }
+            // and the card the update button sits in, so the notice is not hidden in a folded card
+            generateSequence(button.parent) { it.parent }.filterIsInstance<MaterialCardView>().firstOrNull()?.let { unfoldCard[it]?.invoke() }
         }
     }
 
@@ -888,6 +901,7 @@ class MainActivity : AppCompatActivity() {
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun refreshNoise() {
+        NoiseClips.prune(this) // clips past their age go even on nights nothing new is recorded
         val clips = NoiseClips.list(this).size
         val enabled = NoiseClips.isEnabled(this)
         id<TextView>(R.id.noise_status_text).text = when {
@@ -899,6 +913,25 @@ class MainActivity : AppCompatActivity() {
         id<Button>(R.id.noise_sensitivity_button).apply {
             text = getString(R.string.noise_sensitivity_button, getString(sens.titleRes))
         }
+        id<Button>(R.id.noise_keep_button).text = getString(R.string.noise_keep_button, keepLabel(NoiseClips.keepDays(this)))
+    }
+
+    private fun keepLabel(days: Int) =
+        if (days == NoiseClips.KEEP_FOREVER) getString(R.string.noise_keep_forever)
+        else resources.getQuantityString(R.plurals.noise_keep_days, days, days)
+
+    private fun chooseNoiseKeepDays() {
+        val choices = NoiseClips.KEEP_DAY_CHOICES
+        val checked = choices.indexOf(NoiseClips.keepDays(this)).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.noise_keep_title)
+            .setSingleChoiceItems(choices.map { keepLabel(it) }.toTypedArray(), checked) { dialog, which ->
+                NoiseClips.setKeepDays(this, choices[which])
+                refreshNoise()
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun chooseNoiseSensitivity() {
@@ -1118,6 +1151,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshNightExport() {
         val folder = NightExport.folder(this)
+        id<Button>(R.id.night_export_folder_button).visibility =
+            if (NightExport.isEnabled(this) && folder != null) View.VISIBLE else View.GONE
         val last = NightExport.last(this)
         id<TextView>(R.id.night_export_status_text).text = when {
             folder == null -> getString(R.string.night_export_none)
@@ -1235,5 +1270,6 @@ class MainActivity : AppCompatActivity() {
             .permissionController.getGrantedPermissions().contains(WRITE_SLEEP)
         val left = if (granted) SleepRecorder.flush(this@MainActivity) else SleepRecorder.pendingCount(this@MainActivity)
         status.text = getString(if (granted) R.string.hc_granted else R.string.hc_needed, left)
+        grant.visibility = if (granted) View.GONE else View.VISIBLE
     }
 }

@@ -42,4 +42,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.paho.mqtt)
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // the real org.json for unit tests (Android's is only a stub there)
 }

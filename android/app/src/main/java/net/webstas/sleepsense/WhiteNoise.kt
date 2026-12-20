@@ -190,6 +190,7 @@ object WhiteNoisePlayer {
 
     @Synchronized
     fun start(context: Context, sound: WhiteNoiseSound = WhiteNoisePrefs.sound(context)) {
+        WhiteNoiseMedia.attach(context) // media controls, notification and audio focus
         soundType = sound
         if (isPlaying) return
         isPlaying = true

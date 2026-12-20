@@ -48,6 +48,9 @@
     <string name="add_widget_button">Add widget to home screen</string>
     <string name="noise_clips_button">Noise clips</string>
     <string name="connectivity_label">Connectivity</string>
+    <string name="connectivity_group_smart_home">Smart home</string>
+    <string name="connectivity_group_health">Health data</string>
+    <string name="connectivity_group_nights">Saving your nights</string>
     <string name="home_assistant_button">Home Assistant (MQTT)</string>
     <string name="webhook_label">Local webhook (Pebble Index)</string>
     <string name="webhook_url">POST %1$s\nAuthorization: Bearer token\n(/toggle, /start, /stop, /status)</string>
@@ -93,6 +96,13 @@
     <!-- Noise sensitivity -->
     <string name="noise_sensitivity_title">Noise clip sensitivity</string>
     <string name="noise_sensitivity_button">Sensitivity: %s</string>
+    <string name="noise_keep_title">Delete noise clips after</string>
+    <string name="noise_keep_button">Keep clips: %s</string>
+    <string name="noise_keep_forever">Forever</string>
+    <plurals name="noise_keep_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
     <string name="noise_sens_low_title">Low</string>
     <string name="noise_sens_low_desc">Low — loud snoring &amp; events (56 dB)</string>
     <string name="noise_sens_medium_title">Medium</string>
@@ -213,7 +223,7 @@
     <string name="coach_section">Sleep coach (AI)</string>
     <string name="coach_label">AI sleep summary</string>
     <string name="coach_consent_title">Send sleep data to an AI?</string>
-    <string name="coach_consent_message">When you tap Summarize (or after each session, if you also turn on automatic summaries), a short text summary of your last 14 sessions (times, stage minutes, heart rate, blood oxygen, noise, breathing, blood sugar if imported, ratings) and your alarm settings is sent to the provider you choose (Claude by Anthropic, or Gemini by Google) with your own API key, and the answer is shown here. Nothing is sent otherwise, and no name, account or location is included.</string>
+    <string name="coach_consent_message">When you tap Summarize (or after each session, if you also turn on automatic summaries), a short text summary of your last 14 sessions (times, stage minutes, heart rate, blood oxygen, noise, breathing, blood sugar if imported, ratings), a 15-minute timeline of the night being summarized with how its readings move together, and your alarm settings is sent to the provider you choose (Claude by Anthropic, or Gemini by Google) with your own API key, and the answer is shown here. Nothing is sent otherwise, and no name, account or location is included.</string>
     <string name="coach_consent_ok">Turn on</string>
     <string name="coach_provider_claude">Claude</string>
     <string name="coach_provider_gemini">Gemini</string>

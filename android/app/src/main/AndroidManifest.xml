@@ -118,6 +118,11 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Play/pause on the sleep sound's media notification -->
+        <receiver
+            android:name=".WhiteNoiseMediaReceiver"
+            android:exported="false" />
+
         <service
             android:name=".AlarmBridgeService"
             android:exported="false"
