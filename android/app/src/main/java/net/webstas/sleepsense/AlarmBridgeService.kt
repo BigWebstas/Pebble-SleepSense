@@ -94,6 +94,14 @@ class AlarmBridgeService : Service() {
             }
         }
 
+        // Reopens the watch app when it goes quiet in the middle of a night
+        thread(name = "watch-watchdog", isDaemon = true) {
+            while (!stopped) {
+                Thread.sleep(WatchWatchdog.TICK_MS)
+                runCatching { WatchWatchdog.check(this) }.onFailure { Log.w(TAG, "watchdog: $it") }
+            }
+        }
+
         HomeAssistant.start(this)
         syncWebhookServer()
         WebhookPrefs.registerListener(this, webhookPrefsListener)
@@ -161,6 +169,9 @@ class AlarmBridgeService : Service() {
                     val isTracking = tracking == "1"
                     if (isTracking && ChestCapture.needsRestart(this)) Commands.queueChestStart()
                     val wasTracking = WidgetState.tracking(this)
+                    val heard = Regex("heard=(\\d+)").find(request)?.groupValues?.get(1)?.toLongOrNull()
+                    if (heard != null && heard > 180 && isTracking) Log.w(TAG, "watch not heard for $heard s (Bluetooth link down?)")
+                    WidgetState.noteHeard(this, heard)
                     WidgetState.note(this, isTracking, since)
                     if (isTracking && !wasTracking) {
                         onTrackingStarted()

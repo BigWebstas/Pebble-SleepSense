@@ -39,6 +39,9 @@ function removeSessions(starts, allowOpen) {
   var sessions = load();
   var kept = sessions.filter(function (s) { return !((s.end || allowOpen) && starts.indexOf(s.start) !== -1); });
   if (kept.length !== sessions.length) save(kept);
+  try {
+    localStorage.setItem(REMOVED_KEY, JSON.stringify(starts.slice(-20)));
+  } catch (err) { /* only guards against a late catch-up */ }
 }
 
 // The 1-5 star rating of the night that just ended, given on the watch after the alarm.
@@ -117,6 +120,60 @@ function record(tracking, d, now) {
     });
   }
   save(sessions);
+}
+
+// Minutes the watch sent late (the link had dropped, or its app was closed): `minutes` holds
+// {t, s, l, hr, br, m, n} with t in ms. They go into the night they belong to, identified by the watch's own
+// session start and end (seconds; end 0 while tracking), in time order, skipping minutes already there.
+// A night the phone heard of late starts where the watch says; one it never heard of gets its own entry. Returns how many minutes were added.
+function backfill(sessionStart, sessionEnd, minutes) {
+  if (!sessionStart || !minutes.length) return 0;
+  var startMs = sessionStart * 1000;
+  var endMs = sessionEnd ? sessionEnd * 1000 : 0;
+  var sessions = load();
+  var target = null;
+  for (var i = sessions.length - 1; i >= 0 && !target; i--) {
+    var s = sessions[i];
+    // The phone opens a night when it first hears of it, so its start is at or a little after the watch's
+    var sameNight = s.start >= startMs - 5 * 60000 && (endMs ? s.start <= endMs : true);
+    if (sameNight) target = s;
+    if (s.start < startMs - 5 * 60000) break; // older nights: nothing further back can match
+  }
+  if (!target) {
+    if (removedRecently(startMs)) return 0;
+    target = { start: startMs, end: endMs, samples: [] };
+    sessions.push(target);
+    sessions.sort(function (a, b) { return a.start - b.start; });
+  }
+  // The phone only heard of the night after it began (the watch was out of reach then): it starts where the
+  // watch says. A rated night keeps its start, which the rating is filed under.
+  var earliest = Math.min.apply(null, minutes.map(function (p) { return p.t; }));
+  if (earliest < target.start && !target.rating) target.start = Math.min(target.start, startMs);
+  var added = 0;
+  minutes.forEach(function (p) {
+    if (p.t < target.start - 60000) return;
+    if (target.end && p.t > target.end + 60000) return;
+    var have = target.samples.some(function (q) { return Math.abs(q.t - p.t) < SAMPLE_GAP_MS; });
+    if (have) return;
+    target.samples.push(p);
+    added++;
+  });
+  if (!added) return 0;
+  target.samples.sort(function (a, b) { return a.t - b.t; });
+  save(sessions);
+  return added;
+}
+
+// Nights deleted in the Android app, by start (ms); a late catch-up must not bring one back
+var REMOVED_KEY = 'removed_sessions';
+function removedRecently(start) {
+  try {
+    return JSON.parse(localStorage.getItem(REMOVED_KEY) || '[]').some(function (s) {
+      return Math.abs(s - start) < 10 * 60000;
+    });
+  } catch (err) {
+    return false;
+  }
 }
 
 function mode(values) {
@@ -202,6 +259,7 @@ function setLastExport(ts) {
 
 module.exports = {
   record: record,
+  backfill: backfill,
   removeSessions: removeSessions,
   setRating: setRating,
   applyRatings: applyRatings,

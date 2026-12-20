@@ -112,8 +112,9 @@ static void prv_inbox_dropped(AppMessageResult reason, void *context) {
 static uint16_t s_send_fails = 0; // sent, but the phone did not take it
 static uint16_t s_send_busy = 0;  // not sent: the outbox was busy or the link was down
 
-// While tracking, a lost update is made up for by the next minute's. Nothing follows the end of the night
-// or its rating, so those are kept and sent again until the phone has them.
+// The end of the night and its rating are kept and sent again until the phone has them. Minutes the phone
+// missed while tracking (the link dropped, or the app was closed and filled them in from Pebble Health) are
+// sent afterwards from the watch's epoch history, oldest first, so the phone's graph has no hole.
 #define RETRY_FIRST_MS 1000
 #define RETRY_MAX_MS 60000
 static bool s_idle_unsent = false;    // an update saying "not tracking" that the phone has not confirmed
@@ -121,7 +122,96 @@ static uint8_t s_rating_unsent = 0;   // stars not yet confirmed, 0 for none
 static AppTimer *s_retry_timer = NULL;
 static uint32_t s_retry_ms = RETRY_FIRST_MS;
 
+// Catch-up of missed minutes. Each message carries the session's start and end, then per minute:
+// time (u32), stage, light, heart rate, breathing (u8 each), movement (u16), noise (u8); little-endian.
+#define PERSIST_KEY_SYNCED 103
+#define BACKFILL_PER_MSG 16
+#define BACKFILL_EPOCH_BYTES 11
+static time_t s_synced_until = 0;     // the newest minute the phone is known to have
+static time_t s_backfill_sending = 0; // the newest minute in the catch-up message on its way, 0 for none
+static time_t s_live_acked = 0;       // the minute the last confirmed live update carried
+
 static void prv_write_rating(uint8_t stars);
+
+static const SleepEpoch *prv_epoch(const SleepSession *s, uint16_t age) { // age 0 is the newest minute
+  return &s->epochs[(s->epoch_head + SLEEP_EPOCH_HISTORY_MAX - 1 - age) % SLEEP_EPOCH_HISTORY_MAX];
+}
+
+static time_t prv_synced_floor(const SleepSession *s) {
+  return s_synced_until > s->session_start ? s_synced_until : s->session_start;
+}
+
+// While tracking the newest minute goes out with the live update, so only older ones are caught up
+static uint16_t prv_backfill_min_age(const SleepSession *s) {
+  return s->is_tracking ? 1 : 0;
+}
+
+// A minute the phone does not have yet: newer than the synced mark and not the one confirmed live
+static bool prv_missing(const SleepSession *s, time_t at) {
+  return at > prv_synced_floor(s) && at != s_live_acked;
+}
+
+static bool prv_backfill_due(void) {
+  const SleepSession *s = sleep_engine_get_session();
+  if (!s->session_start) return false;
+  time_t floor = prv_synced_floor(s);
+  for (uint16_t age = prv_backfill_min_age(s); age < s->epoch_count; age++) {
+    time_t at = prv_epoch(s, age)->timestamp;
+    if (at <= floor) break; // oldest-to-newest order: the rest are older still
+    if (prv_missing(s, at)) return true;
+  }
+  return false;
+}
+
+static void prv_set_synced(time_t until) {
+  if (until <= s_synced_until) return;
+  s_synced_until = until;
+  persist_write_int(PERSIST_KEY_SYNCED, (int32_t)until);
+}
+
+static void prv_put_u32(uint8_t *p, uint32_t v) {
+  p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24;
+}
+
+static void prv_schedule_retry(void);
+
+static void prv_send_backfill(void) {
+  if (s_backfill_sending || !prv_backfill_due()) return;
+  const SleepSession *s = sleep_engine_get_session();
+  DictionaryIterator *out_iter;
+  if (app_message_outbox_begin(&out_iter) != APP_MSG_OK || !out_iter) {
+    prv_schedule_retry();
+    return;
+  }
+  uint8_t bytes[8 + BACKFILL_PER_MSG * BACKFILL_EPOCH_BYTES];
+  prv_put_u32(&bytes[0], (uint32_t)s->session_start);
+  prv_put_u32(&bytes[4], (uint32_t)s->session_end);
+  size_t len = 8;
+  time_t newest = 0;
+  uint16_t n = 0;
+  for (int age = s->epoch_count - 1; age >= prv_backfill_min_age(s) && n < BACKFILL_PER_MSG; age--) {
+    const SleepEpoch *e = prv_epoch(s, age);
+    if (!prv_missing(s, e->timestamp)) continue;
+    uint8_t *p = &bytes[len];
+    prv_put_u32(p, (uint32_t)e->timestamp);
+    p[4] = (uint8_t)e->stage;
+    p[5] = e->light_level;
+    p[6] = e->heart_rate;
+    p[7] = e->breathing;
+    p[8] = e->vmc & 0xff;
+    p[9] = e->vmc >> 8;
+    p[10] = e->sound_level;
+    len += BACKFILL_EPOCH_BYTES;
+    newest = e->timestamp;
+    n++;
+  }
+  dict_write_data(out_iter, MESSAGE_KEY_BACKFILL_SAMPLES, bytes, len);
+  if (app_message_outbox_send() == APP_MSG_OK) {
+    s_backfill_sending = newest;
+  } else {
+    prv_schedule_retry();
+  }
+}
 
 static void prv_retry(void *context) {
   s_retry_timer = NULL;
@@ -129,23 +219,54 @@ static void prv_retry(void *context) {
     comm_send_session_update(sleep_engine_get_session()); // first: a rating needs a finished night
   } else if (s_rating_unsent) {
     prv_write_rating(s_rating_unsent);
+  } else {
+    prv_send_backfill();
   }
 }
 
+// Nothing is retried while the phone is out of reach: reconnecting starts it all again at once
 static void prv_schedule_retry(void) {
-  if (s_retry_timer || (!s_idle_unsent && !s_rating_unsent)) return;
+  if (s_retry_timer || (!s_idle_unsent && !s_rating_unsent && !prv_backfill_due())) return;
+  if (!connection_service_peek_pebble_app_connection()) return;
   s_retry_timer = app_timer_register(s_retry_ms, prv_retry, NULL);
   s_retry_ms = s_retry_ms * 2 > RETRY_MAX_MS ? RETRY_MAX_MS : s_retry_ms * 2;
+}
+
+static void prv_connection_changed(bool connected) {
+  APP_LOG(APP_LOG_LEVEL_INFO, "Phone %s", connected ? "connected" : "disconnected");
+  if (s_retry_timer) {
+    app_timer_cancel(s_retry_timer);
+    s_retry_timer = NULL;
+  }
+  s_retry_ms = RETRY_FIRST_MS;
+  s_backfill_sending = 0; // a catch-up message cut off by the drop is sent again
+  if (connected) {
+    // Tell the phone where things stand now; once it has that, the missed minutes follow
+    comm_send_session_update(sleep_engine_get_session());
+  }
 }
 
 static void prv_outbox_failed(DictionaryIterator *iter, AppMessageResult reason, void *context) {
   if (s_send_fails < UINT16_MAX) s_send_fails++;
   APP_LOG(APP_LOG_LEVEL_WARNING, "AppMessage outbox failed: %d", reason);
+  if (dict_find(iter, MESSAGE_KEY_BACKFILL_SAMPLES)) s_backfill_sending = 0;
   prv_schedule_retry();
 }
 
 static void prv_outbox_sent(DictionaryIterator *iter, void *context) {
   s_retry_ms = RETRY_FIRST_MS;
+  // A live update while tracking: the phone has the newest minute
+  Tuple *live = dict_find(iter, MESSAGE_KEY_TRACKING_ACTIVE);
+  const SleepSession *session = sleep_engine_get_session();
+  if (live && live->value->uint8 == 1 && session->epoch_count) {
+    s_live_acked = prv_epoch(session, 0)->timestamp;
+  }
+  if (dict_find(iter, MESSAGE_KEY_BACKFILL_SAMPLES)) {
+    prv_set_synced(s_backfill_sending);
+    s_backfill_sending = 0;
+  }
+  // Nothing missing below the minute confirmed live: the phone has everything up to it
+  if (s_live_acked && !prv_backfill_due()) prv_set_synced(s_live_acked);
   Tuple *tracking = dict_find(iter, MESSAGE_KEY_TRACKING_ACTIVE);
   Tuple *pending = dict_find(iter, MESSAGE_KEY_STATUS_RATING_PENDING);
   if (tracking && tracking->value->uint8 == 0 && pending &&
@@ -171,9 +292,13 @@ void comm_init(void) {
   const uint32_t inbox_size = 256;
   const uint32_t outbox_size = 256;
   app_message_open(inbox_size, outbox_size);
+
+  s_synced_until = persist_exists(PERSIST_KEY_SYNCED) ? (time_t)persist_read_int(PERSIST_KEY_SYNCED) : 0;
+  connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler = prv_connection_changed });
 }
 
 void comm_deinit(void) {
+  connection_service_unsubscribe();
   app_message_deregister_callbacks();
   if (s_retry_timer) {
     app_timer_cancel(s_retry_timer);

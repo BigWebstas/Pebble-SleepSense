@@ -14,6 +14,7 @@ object WidgetState {
     private const val PREFS = "widget_state"
     private const val ALIVE_MS = 150_000L      // check-ins come every 60 s
     private const val STARTING_MS = 60_000L    // how long "Starting..." is shown after a tap
+    private const val LINK_LOST_SEC = 180L     // a tracking watch sends every minute
 
     /**
      * True while the bridge can't listen on its port because another app already does. Held in
@@ -29,6 +30,18 @@ object WidgetState {
             if (tracking) remove("starting")
         }
     }
+
+    /** How long the watch itself had been silent at the last check-in (seconds), as the watchapp's JS saw it. */
+    fun noteHeard(context: Context, seconds: Long?) {
+        prefs(context).edit { putLong("heard", seconds ?: 0) }
+    }
+
+    /** True when the watch app checks in but the watch has not been heard for minutes: the Bluetooth link is down. */
+    fun watchOutOfReach(context: Context, now: Long = System.currentTimeMillis()) =
+        watchAppOpen(context, now) && prefs(context).getLong("heard", 0) > LINK_LOST_SEC
+
+    /** When the watchapp's JS last checked in (0 if never). */
+    fun seen(context: Context) = prefs(context).getLong("seen", 0)
 
     fun markStarting(context: Context, now: Long = System.currentTimeMillis()) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putLong("starting", now) }
@@ -65,6 +78,7 @@ object WidgetState {
         return when {
             // No check-in can arrive then, which would otherwise read as "Watch app closed"
             bridgeBlocked -> "Another app uses port $ALARM_BRIDGE_PORT" to "It blocks the watch link"
+            tracking(context, now) && watchOutOfReach(context, now) -> "Tracking, watch out of reach" to alarm
             tracking(context, now) -> ("Tracking sleep" + if (since > 0) " since ${clock(since)}" else "") to alarm
             starting(context, now) -> "Starting..." to alarm
             watchAppOpen(context, now) -> "Not tracking" to alarm

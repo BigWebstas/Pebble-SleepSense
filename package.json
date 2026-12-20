@@ -65,7 +65,8 @@
       "COMMAND_CHEST_CAPTURE",
       "CHEST_SAMPLES",
       "BREATHING_RATE",
-      "STATUS_RATING_PENDING"
+      "STATUS_RATING_PENDING",
+      "BACKFILL_SAMPLES"
     ],
     "resources": {
       "media": [

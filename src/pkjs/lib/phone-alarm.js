@@ -29,6 +29,10 @@ function fetchPhoneAlarm(callback, status) {
     if (status.rating !== null && status.rating !== undefined) {
       query += '&rating=' + (status.rating ? 1 : 0);
     }
+    // Seconds since the watch last sent anything: the app can tell a dropped watch link from a quiet one
+    if (status.heard) {
+      query += '&heard=' + Math.round((Date.now() - status.heard) / 1000);
+    }
     // The smart alarm window set on the watch, in minutes
     if (status.window) {
       query += '&window=' + status.window;

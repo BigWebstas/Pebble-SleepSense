@@ -49,7 +49,7 @@ object TrackingControl {
 
     // A broadcast receiver's own context may not bind to other apps, so use the application's, and
     // never let a failure here take the whole app (and its background bridge) down.
-    private fun openWatchApp(context: Context, onDone: () -> Unit) {
+    fun openWatchApp(context: Context, onDone: () -> Unit) {
         CoroutineScope(Dispatchers.IO).launch {
             var sender: DefaultPebbleSender? = null
             try {

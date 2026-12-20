@@ -9,16 +9,30 @@ var APP_VERSION = "1.0.0"; // keep in step with package.json
 
 // Messages to the watch go through one queue: the watch takes one at a time, so two sent together
 // (e.g. the startup settings and a "start tracking" command right after the app launches) would
-// collide and one would be lost. Each is retried a few times if the watch is busy.
+// collide and one would be lost. A failed message is tried again, less often each time. Readings that a
+// newer one soon replaces (room noise, breathing rate) give up after a few tries; anything else (commands,
+// settings) is kept for up to 10 minutes, so it gets through once the watch is back in reach. Any
+// message from the watch means it is reachable again, so the queue is tried at once.
 var outbox = [];
 var outboxBusy = false;
+var outboxTimer = null;
+var OUTBOX_KEEP_MS = 10 * 60000;
+var lastHeardFromWatch = 0; // when the watch last sent anything (ms)
+
+function shortLived(dict) {
+  return dict.PHONE_SOUND_SAMPLE !== undefined || dict.BREATHING_RATE !== undefined;
+}
 
 function sendToWatch(dict, onOk, onFail) {
-  outbox.push({ dict: dict, onOk: onOk, onFail: onFail, tries: 0 });
+  outbox.push({ dict: dict, onOk: onOk, onFail: onFail, tries: 0, queued: Date.now() });
   pumpOutbox();
 }
 
 function pumpOutbox() {
+  if (outboxTimer) {
+    clearTimeout(outboxTimer);
+    outboxTimer = null;
+  }
   if (outboxBusy || !outbox.length) return;
   outboxBusy = true;
   var item = outbox[0];
@@ -30,12 +44,55 @@ function pumpOutbox() {
   }, function(err) {
     outboxBusy = false;
     item.tries++;
-    if (item.tries >= 5) {
+    var expired = shortLived(item.dict) || Date.now() - item.queued > OUTBOX_KEEP_MS;
+    if (item.tries >= 5 && expired) {
       outbox.shift();
       if (item.onFail) item.onFail(err);
+      outboxTimer = setTimeout(pumpOutbox, 1500);
+      return;
     }
-    setTimeout(pumpOutbox, 1500);
+    outboxTimer = setTimeout(pumpOutbox, Math.min(1500 * Math.pow(2, item.tries - 1), 30000));
   });
+}
+
+// Drops queued (not in-flight) messages that `match`, e.g. a command a newer one overrides
+function dropQueued(match) {
+  outbox = outbox.filter(function(item, i) {
+    return (i === 0 && outboxBusy) || !match(item.dict);
+  });
+}
+
+function isTrackingCommand(dict) {
+  return dict.COMMAND_START_TRACKING !== undefined || dict.COMMAND_STOP_TRACKING !== undefined;
+}
+
+// Minutes the watch sends late, after a dropout: session start and end (s), then 11 bytes a minute
+function readBackfill(bytes) {
+  function u32(i) { return ((bytes[i] & 0xff) | ((bytes[i + 1] & 0xff) << 8) | ((bytes[i + 2] & 0xff) << 16)) + (bytes[i + 3] & 0xff) * 16777216; }
+  var minutes = [];
+  for (var i = 8; i + 11 <= bytes.length; i += 11) {
+    minutes.push({
+      t: u32(i) * 1000,
+      s: bytes[i + 4] & 0xff,
+      l: bytes[i + 5] & 0xff,
+      hr: bytes[i + 6] & 0xff,
+      br: bytes[i + 7] & 0xff,
+      m: (bytes[i + 8] & 0xff) | ((bytes[i + 9] & 0xff) << 8),
+      n: bytes[i + 10] & 0xff
+    });
+  }
+  return { start: u32(0), end: u32(4), minutes: minutes };
+}
+
+// The catch-up comes in several messages: push the history once, shortly after the last
+var backfillPushTimer = null;
+function pushAfterBackfill() {
+  if (backfillPushTimer) clearTimeout(backfillPushTimer);
+  backfillPushTimer = setTimeout(function() {
+    backfillPushTimer = null;
+    lastPush = 0;
+    pushHistory(true);
+  }, 5000);
 }
 
 var soundInterval = null;
@@ -143,6 +200,7 @@ function trackingStatus() {
     duration: currentDuration,
     quiet: watchQuietTime,
     rating: watchRatingPending,
+    heard: lastHeardFromWatch,
     window: parseInt(localStorage.getItem("smart_win"), 10) || null
   };
 }
@@ -161,6 +219,7 @@ function reportStatus(attempt) {
 function trackingCommand(key, wantTracking, attempt) {
   var dict = {};
   dict[key] = 1;
+  dropQueued(isTrackingCommand); // the newest start or stop wins over one still waiting
   sendToWatch(dict, function() {}, function(err) {
     console.log("SleepSense PKJS: Could not send " + key + ": " + JSON.stringify(err));
   });
@@ -358,6 +417,18 @@ Pebble.addEventListener("appmessage", function(e) {
     sessionPush.pushChest(chestChunk);
     return;
   }
+  var backfillBytes = getDictValue(dict, "BACKFILL_SAMPLES", 10034);
+  var quietFor = lastHeardFromWatch ? Date.now() - lastHeardFromWatch : 0;
+  lastHeardFromWatch = Date.now();
+  if (quietFor > 120000) console.log("SleepSense PKJS: Watch back after " + Math.round(quietFor / 1000) + " s");
+  if (outboxTimer) pumpOutbox(); // it can hear us again: don't wait out the retry pause
+  if (backfillBytes !== undefined) {
+    var late = readBackfill(backfillBytes);
+    var added = sleepHistory.backfill(late.start, late.end, late.minutes);
+    console.log("SleepSense PKJS: Caught up " + added + " of " + late.minutes.length + " missed minutes");
+    if (added) pushAfterBackfill();
+    return;
+  }
   console.log("SleepSense PKJS: Received message: " + JSON.stringify(dict));
 
   // A tap on Select on the watch: sync everything with the phone now
@@ -416,6 +487,10 @@ Pebble.addEventListener("appmessage", function(e) {
     pushHistory(trackingVal === 0);
     var wasTracking = isTracking;
     isTracking = (trackingVal === 1);
+    // A start or stop still waiting for the watch is moot once the watch is already there
+    dropQueued(function(d) {
+      return isTracking ? d.COMMAND_START_TRACKING !== undefined : d.COMMAND_STOP_TRACKING !== undefined;
+    });
     if (isTracking && Date.now() < stopWantedUntil) {
       console.log("SleepSense PKJS: Carrying out the held stop request");
       stopWantedUntil = 0;
