@@ -17,6 +17,16 @@
 
     <string name="alarm_time_button">Watch alarm time: %1$s</string>
     <string name="alarm_time_none">not set</string>
+    <string name="alarm_time_empty">--:--</string>
+    <string name="alarm_detail_rings">Rings in %1$s</string>
+    <string name="alarm_detail_smart">smart wake from %1$s</string>
+    <string name="alarm_detail_off">Alarm off</string>
+    <string name="alarm_detail_synced">Follows the phone\'s next alarm</string>
+    <string name="alarm_detail_none">No alarm yet. Tap --:-- to choose one.</string>
+    <string name="alarm_detail_tap">Tap the time to change it</string>
+    <string name="alarm_time_description">Watch alarm %1$s</string>
+    <string name="duration_h_min">%1$d h %2$d min</string>
+    <string name="duration_min">%1$d min</string>
     <string name="alarm_time_synced">Watch alarm time: follows the phone alarm</string>
     <string name="snooze_button">Snooze: %1$s</string>
     <string name="snooze_unset">as set on the watch</string>
@@ -26,15 +36,15 @@
     <string name="smart_window_title">Smart wake window</string>
     <string name="snooze_off">off</string>
     <string name="snooze_minutes">%1$d min</string>
-    <string name="alarm_sync_label">Sync phone alarm to Pebble</string>
+    <string name="alarm_sync_label">Use the phone\'s next alarm on the watch</string>
     <string name="alarm_enabled_label">Alarm enabled</string>
     <string name="tracking_section">Sleep tracking</string>
     <string name="alarm_section">Alarm</string>
-    <string name="review_section">Review</string>
-    <string name="bedtime_section">Sleep Mode</string>
+    <string name="review_section">History</string>
+    <string name="bedtime_section">Bedtime</string>
     <string name="noise_clips_section">Noise Clips</string>
-    <string name="bedtime_label">Quiet time and bedtime mode while tracking</string>
-    <string name="noise_label">Record clips on noise spikes while tracking</string>
+    <string name="bedtime_label">Quiet Time and Bedtime mode while tracking</string>
+    <string name="noise_label">Save a clip when the room gets loud</string>
     <string name="noise_off">Noise monitoring is off. It listens through the phone microphone only while the watch is tracking sleep.</string>
     <string name="noise_needs_permission">Microphone permission is needed. Switch this off and on to be asked again.</string>
     <string name="noise_listening">Listening while you track sleep. %1$d saved clip(s).</string>
@@ -44,9 +54,14 @@
     <string name="hc_unavailable">Health Connect is not available on this phone.</string>
     <string name="grant_hc_button">Grant Health Connect access</string>
 
-    <string name="interfacing_label">Interfacing</string>
+    <string name="interfacing_label">Alarm and watch</string>
     <string name="add_widget_button">Add widget to home screen</string>
     <string name="noise_clips_button">Noise clips</string>
+    <string name="recording_section">Recording</string>
+    <string name="noise_clips_group">Noise clips</string>
+    <string name="sound_group">Sleep sound</string>
+    <string name="app_section">App</string>
+    <string name="updates_group">Updates</string>
     <string name="connectivity_label">Connectivity</string>
     <string name="connectivity_group_smart_home">Smart home</string>
     <string name="connectivity_group_health">Health data</string>
@@ -78,9 +93,9 @@
     <string name="delete_session_title">Delete this session?</string>
     <string name="delete_session_message">%1$s will be removed from the history here and in the watchapp\'s settings page. This can\'t be undone.</string>
     <string name="delete_session_confirm">Delete</string>
-    <string name="history_button">Sleep history and export</string>
+    <string name="history_button">Sleep history</string>
     <string name="version_label">Version %1$s</string>
-    <string name="install_watch_button">Install on Pebble</string>
+    <string name="install_watch_button">Install the watch app</string>
     <string name="install_watch_missing">No watch app is bundled in this build. Download the .pbw from the latest release on GitHub and open it with the Pebble app.</string>
     <string name="install_watch_no_handler">No app can open a .pbw file. Is the Pebble app installed?</string>
     <string name="check_update_button">Check for updates</string>
@@ -112,8 +127,8 @@
 
     <!-- White noise -->
     <string name="spectrogram_description">Spectrogram of the sound that is playing</string>
-    <string name="white_noise_section">White Noise</string>
-    <string name="white_noise_tracking_label">Play sound while tracking</string>
+    <string name="white_noise_section">Sleep sound</string>
+    <string name="white_noise_tracking_label">Play while tracking</string>
     <string name="white_noise_sound_label">Sound: %s</string>
     <string name="white_noise_sound_dialog_title">Choose sleep sound</string>
     <string name="white_noise_brown_title">Brown noise</string>
@@ -138,9 +153,9 @@
     <string name="white_noise_play_button">Play sound</string>
     <string name="white_noise_stop_button">Pause sound</string>
 
-    <string name="oximeter_section">Pulse Oximeter</string>
-    <string name="oximeter_label">Record SpO2 from a Wellue finger oximeter while tracking</string>
-    <string name="oximeter_hrv_label">Work out HRV from the oximeter pulse (sent to Health Connect)</string>
+    <string name="oximeter_section">Pulse oximeter</string>
+    <string name="oximeter_label">Record SpO2 from a Wellue finger oximeter</string>
+    <string name="oximeter_hrv_label">Work out HRV from the oximeter pulse</string>
     <string name="oximeter_off">Off. Connects over Bluetooth only while the watch is tracking sleep. Switch the oximeter on and clip it on before bed.</string>
     <string name="oximeter_no_device">Choose your oximeter to start.</string>
     <string name="oximeter_needs_permission">Bluetooth permission is needed. Switch this off and on to be asked again.</string>
@@ -151,12 +166,12 @@
     <string name="oximeter_choose_title">Choose your oximeter</string>
     <string name="oximeter_none_found">No Bluetooth devices found. Switch the oximeter on and try again.</string>
 
-    <string name="chest_section">Chest Breathing Rate</string>
-    <string name="chest_label">Show breathing rate (watch resting on the chest)</string>
+    <string name="chest_section">Breathing rate</string>
+    <string name="chest_label">Measure it with the watch on your chest</string>
     <string name="chest_off">Off. Switch it on to see your breathing rate while the watch tracks with its face on your chest.</string>
-    <string name="chest_on">On while the watch tracks. Rest it face-up on your chest. The rate shows on the watch and under Live Readings; it needs about a minute of still breathing.</string>
+    <string name="chest_on">On while the watch tracks. Rest it face-up on your chest. The rate shows on the watch and under Live readings; it needs about a minute of still breathing.</string>
     <string name="chest_rate_graph">Breathing rate this session</string>
-    <string name="live_section">Live Readings</string>
+    <string name="live_section">Live readings</string>
     <string name="live_stage">Sleep stage</string>
     <string name="live_movement">Movement</string>
     <string name="live_light">Light</string>
@@ -221,7 +236,7 @@
     <string name="night_export_last">Last note: %1$s (%2$s)</string>
     <string name="xdrip_last">Last reading: %1$d mg/dL, %2$s</string>
     <string name="coach_section">Sleep coach (AI)</string>
-    <string name="coach_label">AI sleep summary</string>
+    <string name="coach_label">Use an AI sleep coach</string>
     <string name="coach_consent_title">Send sleep data to an AI?</string>
     <string name="coach_consent_message">When you tap Summarize (or after each session, if you also turn on automatic summaries), a short text summary of your last 14 sessions (times, stage minutes, heart rate, blood oxygen, noise, breathing, blood sugar if imported, ratings), a 15-minute timeline of the night being summarized with how its readings move together, and your alarm settings is sent to the provider you choose (Claude by Anthropic, or Gemini by Google) with your own API key, and the answer is shown here. Nothing is sent otherwise, and no name, account or location is included.</string>
     <string name="coach_consent_ok">Turn on</string>

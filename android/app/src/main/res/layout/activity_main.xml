@@ -140,11 +140,12 @@
         android:padding="24dp">
 
         <ImageView
+            android:id="@+id/app_logo"
             android:layout_width="144dp"
             android:layout_height="144dp"
             android:layout_marginBottom="8dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_launcher_foreground" />
+            android:src="@drawable/avd_logo" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -374,13 +375,33 @@
                     android:gravity="center_horizontal"
                     android:orientation="vertical">
 
-        <Button
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:id="@+id/alarm_time_button"
+        <!-- Rings now and then while the alarm is on (see animateAlarmClock) -->
+        <ImageView
+            android:id="@+id/alarm_clock_icon"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_marginTop="12dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_alarm"
+            android:tint="?attr/colorPrimary" />
+
+        <TextView
+            android:id="@+id/alarm_time_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:minWidth="220dp" />
+            android:background="?attr/selectableItemBackground"
+            android:fontFamily="sans-serif-light"
+            android:paddingHorizontal="16dp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="60sp" />
+
+        <TextView
+            android:id="@+id/alarm_detail_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:alpha="0.8"
+            android:gravity="center"
+            android:textSize="13sp" />
 
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/alarm_enabled_switch"
@@ -512,6 +533,13 @@
                 android:layout_marginTop="16dp"
                 android:text="@string/white_noise_section" />
 
+            <!-- Folds with the header: the graph and the play button together -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.Material3.CardView.Filled"
                 android:layout_width="match_parent"
@@ -536,6 +564,7 @@
                 android:text="@string/white_noise_play_button" />
 
             </LinearLayout>
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <Button
@@ -557,8 +586,62 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <!-- Thicker and in the accent colour, so it shows where the basic settings end -->
-            <com.google.android.material.card.MaterialCardView
+        <com.google.android.material.card.MaterialCardView
+            style="@style/SectionCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingBottom="16dp">
+
+            <TextView
+                android:id="@+id/review_section_label"
+                style="@style/SectionHeader"
+                android:drawableStart="@drawable/ic_history"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/review_section" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <Button
+                    android:id="@+id/history_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_history"
+                    app:iconPadding="8dp"
+                    android:text="@string/history_button" />
+
+                <Button
+                    android:id="@+id/clips_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_mic"
+                    app:iconPadding="8dp"
+                    android:text="@string/noise_clips_button" />
+
+            </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
             style="@style/SectionCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -579,176 +662,130 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="@string/noise_clips_section" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/noise_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/noise_label" />
-
-            <TextView
-                android:id="@+id/noise_status_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:textSize="13sp" />
-
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/noise_sensitivity_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_tune"
-                app:iconPadding="8dp" />
-
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/noise_keep_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_delete"
-                app:iconPadding="8dp" />
-
-            </LinearLayout>
-                </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            style="@style/SectionCard"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp">
+                android:text="@string/recording_section" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_horizontal"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingBottom="16dp">
+                android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/review_section_label"
-            style="@style/SectionHeader"
-            android:drawableStart="@drawable/ic_history"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/review_section" />
+                <TextView
+                    style="@style/GroupHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/noise_clips_group" />
 
-                <LinearLayout
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/noise_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/noise_label" />
+
+                <TextView
+                    android:id="@+id/noise_status_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.8"
+                    android:gravity="center"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/noise_sensitivity_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_tune"
+                    app:iconPadding="8dp" />
+
+                <Button
+                    android:id="@+id/noise_keep_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_delete"
+                    app:iconPadding="8dp" />
+
+                <com.google.android.material.divider.MaterialDivider
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
+                    android:layout_marginTop="16dp" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+                <TextView
+                    style="@style/GroupHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/oximeter_section" />
 
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/clips_button"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                app:icon="@drawable/ic_mic"
-                app:iconPadding="8dp"
-                android:text="@string/noise_clips_button" />
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/oximeter_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/oximeter_label" />
 
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/history_button"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                app:icon="@drawable/ic_history"
-                app:iconPadding="8dp"
-                android:text="@string/history_button" />
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/oximeter_status_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.8"
+                    android:gravity="center"
+                    android:textSize="13sp" />
 
-        </LinearLayout>
-                </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/oximeter_hrv_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/oximeter_hrv_label" />
 
-        <com.google.android.material.card.MaterialCardView
-            style="@style/SectionCard"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp">
+                <Button
+                    android:id="@+id/oximeter_choose_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_bluetooth"
+                    app:iconPadding="8dp"
+                    android:text="@string/oximeter_choose_button" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_horizontal"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingBottom="16dp">
-
-            <TextView
-                android:id="@+id/oximeter_section_label"
-                style="@style/SectionHeader"
-                android:drawableStart="@drawable/ic_favorite"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/oximeter_section" />
-
-                <LinearLayout
+                <com.google.android.material.divider.MaterialDivider
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
+                    android:layout_marginTop="16dp" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/oximeter_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/oximeter_label" />
+                <TextView
+                    style="@style/GroupHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/chest_section" />
 
-            <TextView
-                android:id="@+id/oximeter_status_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:textSize="13sp" />
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/chest_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/chest_label" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/oximeter_hrv_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/oximeter_hrv_label" />
-
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/oximeter_choose_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                android:text="@string/oximeter_choose_button" />
+                <TextView
+                    android:id="@+id/chest_status_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.8"
+                    android:gravity="center"
+                    android:textSize="13sp" />
 
             </LinearLayout>
-                </LinearLayout>
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
@@ -768,27 +805,65 @@
             <TextView
                 android:id="@+id/bedtime_section_label"
                 style="@style/SectionHeader"
-                android:drawableStart="@drawable/ic_alarm"
+                android:drawableStart="@drawable/ic_bedtime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="@string/bedtime_section" />
 
-                <LinearLayout
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/bedtime_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/bedtime_label" />
+
+                <com.google.android.material.divider.MaterialDivider
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
+                    android:layout_marginTop="16dp" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/bedtime_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/bedtime_label" />
+                <TextView
+                    style="@style/GroupHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/sound_group" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/white_noise_tracking_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/white_noise_tracking_label" />
+
+                <Button
+                    android:id="@+id/white_noise_sound_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_graphic_eq"
+                    app:iconPadding="8dp" />
+
+                <Button
+                    android:id="@+id/white_noise_timer_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_timer"
+                    app:iconPadding="8dp" />
 
             </LinearLayout>
-                </LinearLayout>
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
@@ -806,49 +881,62 @@
                 android:paddingBottom="16dp">
 
             <TextView
-                android:id="@+id/white_noise_section_label"
+                android:id="@+id/interfacing_label"
                 style="@style/SectionHeader"
-                android:drawableStart="@drawable/ic_graphic_eq"
+                android:drawableStart="@drawable/ic_watch"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="@string/white_noise_section" />
+                android:text="@string/interfacing_label" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/alarm_sync_switch"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
+                    android:layout_marginTop="8dp"
+                    android:text="@string/alarm_sync_label" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/white_noise_tracking_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/white_noise_tracking_label" />
+                <Button
+                    android:id="@+id/clock_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_alarm"
+                    app:iconPadding="8dp"
+                    android:text="@string/open_clock_button" />
 
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/white_noise_sound_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_graphic_eq"
-                app:iconPadding="8dp"
-                android:text="@string/white_noise_sound_label" />
+                <Button
+                    android:id="@+id/widget_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_widgets"
+                    app:iconPadding="8dp"
+                    android:text="@string/add_widget_button" />
 
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/white_noise_timer_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                android:text="@string/white_noise_timer_label" />
+                <Button
+                    android:id="@+id/install_watch_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_watch"
+                    app:iconPadding="8dp"
+                    android:text="@string/install_watch_button" />
 
             </LinearLayout>
-                </LinearLayout>
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
@@ -874,186 +962,194 @@
                 android:layout_marginTop="16dp"
                 android:text="@string/connectivity_label" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
-
-            <TextView
-                style="@style/GroupHeader"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/connectivity_group_smart_home" />
-
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/home_assistant_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_home"
-                app:iconPadding="8dp"
-                android:text="@string/home_assistant_button" />
-
-            <TextView
-                android:id="@+id/home_assistant_status_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:textSize="13sp" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/webhook_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/webhook_label" />
-
             <LinearLayout
-                android:id="@+id/webhook_details"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:gravity="center"
-                android:visibility="gone">
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/webhook_url_text"
+                    style="@style/GroupHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/connectivity_group_smart_home" />
+
+                <Button
+                    android:id="@+id/home_assistant_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_home"
+                    app:iconPadding="8dp"
+                    android:text="@string/home_assistant_button" />
+
+                <TextView
+                    android:id="@+id/home_assistant_status_text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
+                    android:alpha="0.8"
                     android:gravity="center"
-                    android:textIsSelectable="true"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
 
-                <LinearLayout
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/webhook_switch"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_marginTop="12dp"
+                    android:text="@string/webhook_label" />
 
-                    <Button
-                        android:id="@+id/webhook_copy_token_button"
-                        style="@style/Widget.Material3.Button.TextButton"
+                <LinearLayout
+                    android:id="@+id/webhook_details"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/webhook_url_text"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/webhook_copy_token" />
+                        android:layout_marginTop="4dp"
+                        android:alpha="0.8"
+                        android:gravity="center"
+                        android:textIsSelectable="true"
+                        android:textSize="13sp" />
 
-                    <Button
-                        android:id="@+id/webhook_regenerate_button"
-                        style="@style/Widget.Material3.Button.TextButton"
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/webhook_regenerate_token" />
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/webhook_copy_token_button"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:icon="@drawable/ic_content_copy"
+                            android:text="@string/webhook_copy_token" />
+
+                        <Button
+                            android:id="@+id/webhook_regenerate_button"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:icon="@drawable/ic_key"
+                            android:text="@string/webhook_regenerate_token" />
+                    </LinearLayout>
                 </LinearLayout>
+
+                <com.google.android.material.divider.MaterialDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" />
+
+                <TextView
+                    style="@style/GroupHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/connectivity_group_health" />
+
+                <TextView
+                    android:id="@+id/hc_status_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.8"
+                    android:gravity="center"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/grant_hc_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_favorite"
+                    app:iconPadding="8dp"
+                    android:text="@string/grant_hc_button" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/xdrip_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/xdrip_label" />
+
+                <TextView
+                    android:id="@+id/xdrip_status_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.8"
+                    android:gravity="center"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+                <com.google.android.material.divider.MaterialDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" />
+
+                <TextView
+                    style="@style/GroupHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/connectivity_group_nights" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/calendar_sync_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/calendar_sync_label" />
+
+                <Button
+                    android:id="@+id/calendar_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_event"
+                    app:iconPadding="8dp"
+                    android:text="@string/calendar_choose_button"
+                    android:visibility="gone" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/night_export_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/night_export_label" />
+
+                <Button
+                    android:id="@+id/night_export_folder_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_folder"
+                    app:iconPadding="8dp"
+                    android:text="@string/night_export_folder_button"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/night_export_status_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.8"
+                    android:gravity="center"
+                    android:textSize="13sp" />
+
             </LinearLayout>
-
-            <com.google.android.material.divider.MaterialDivider
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
-
-            <TextView
-                style="@style/GroupHeader"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/connectivity_group_health" />
-
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/grant_hc_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_favorite"
-                app:iconPadding="8dp"
-                android:text="@string/grant_hc_button" />
-
-            <TextView
-                android:id="@+id/hc_status_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/xdrip_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/xdrip_label" />
-
-            <TextView
-                android:id="@+id/xdrip_status_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:textSize="13sp"
-                android:visibility="gone" />
-
-            <com.google.android.material.divider.MaterialDivider
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
-
-            <TextView
-                style="@style/GroupHeader"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/connectivity_group_nights" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/calendar_sync_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/calendar_sync_label" />
-
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/calendar_button"
-                android:visibility="gone"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_history"
-                app:iconPadding="8dp"
-                android:text="@string/calendar_choose_button" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/night_export_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/night_export_label" />
-
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/night_export_folder_button"
-                android:visibility="gone"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_history"
-                app:iconPadding="8dp"
-                android:text="@string/night_export_folder_button" />
-
-            <TextView
-                android:id="@+id/night_export_status_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:textSize="13sp" />
-
             </LinearLayout>
-                </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
@@ -1071,80 +1167,96 @@
                 android:paddingBottom="16dp">
 
             <TextView
-                android:id="@+id/interfacing_label"
+                android:id="@+id/coach_section_label"
                 style="@style/SectionHeader"
-                android:drawableStart="@drawable/ic_widgets"
+                android:drawableStart="@drawable/ic_auto_awesome"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="@string/interfacing_label" />
+                android:text="@string/coach_section" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/coach_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/coach_label" />
 
                 <LinearLayout
+                    android:id="@+id/coach_details"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_horizontal"
-                    android:orientation="vertical">
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/alarm_sync_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/alarm_sync_label" />
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/coach_auto_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/coach_auto_label" />
 
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/clock_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_alarm"
-                app:iconPadding="8dp"
-                android:text="@string/open_clock_button" />
+                <Button
+                    android:id="@+id/coach_provider_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_auto_awesome"
+                    app:iconPadding="8dp" />
 
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/widget_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_widgets"
-                app:iconPadding="8dp"
-                android:text="@string/add_widget_button" />
+                <Button
+                    android:id="@+id/coach_key_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_key"
+                    app:iconPadding="8dp" />
 
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/install_watch_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_watch"
-                app:iconPadding="8dp"
-                android:text="@string/install_watch_button" />
+                <Button
+                    android:id="@+id/coach_summarize_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_auto_awesome"
+                    app:iconPadding="8dp"
+                    android:text="@string/coach_summarize_button" />
 
-            <Button
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:id="@+id/update_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:minWidth="220dp"
-                app:icon="@drawable/ic_system_update"
-                app:iconPadding="8dp"
-                android:text="@string/check_update_button" />
+                <TextView
+                    android:id="@+id/coach_result_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:textIsSelectable="true"
+                    android:textSize="14sp" />
 
-            <TextView
-                android:id="@+id/update_status_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center" />
+                <Button
+                    android:id="@+id/coach_apply_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_alarm"
+                    app:iconPadding="8dp"
+                    android:text="@string/coach_apply_button" />
+
+                </LinearLayout>
 
             </LinearLayout>
-                </LinearLayout>
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
@@ -1162,250 +1274,132 @@
                 android:paddingBottom="16dp">
 
             <TextView
-                android:id="@+id/chest_section_label"
+                android:id="@+id/appearance_section_label"
                 style="@style/SectionHeader"
                 android:drawableStart="@drawable/ic_tune"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="@string/chest_section" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/chest_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/chest_label" />
-
-            <TextView
-                android:id="@+id/chest_status_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:textSize="13sp" />
-
-            </LinearLayout>
-                </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                style="@style/SectionCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
-                    android:paddingBottom="16dp">
-
-                    <TextView
-                        android:id="@+id/coach_section_label"
-                        style="@style/SectionHeader"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:drawableStart="@drawable/ic_tune"
-                        android:text="@string/coach_section" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical">
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/coach_switch"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="@string/coach_label" />
-
-                        <LinearLayout
-                            android:id="@+id/coach_details"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center_horizontal"
-                            android:orientation="vertical"
-                            android:visibility="gone">
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/coach_auto_switch"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="@string/coach_auto_label" />
-
-                    <Button
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:id="@+id/coach_provider_button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:minWidth="220dp" />
-                    <Button
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:id="@+id/coach_key_button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:minWidth="220dp" />
-                    <Button
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:id="@+id/coach_summarize_button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:minWidth="220dp"
-                        android:text="@string/coach_summarize_button" />
-
-                            <TextView
-                                android:id="@+id/coach_result_text"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:textIsSelectable="true"
-                                android:textSize="14sp" />
-
-                    <Button
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:id="@+id/coach_apply_button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:minWidth="220dp"
-                        android:text="@string/coach_apply_button" />
-                        </LinearLayout>
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                style="@style/SectionCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
-                    android:paddingBottom="16dp">
-
-                    <TextView
-                        android:id="@+id/appearance_section_label"
-                        style="@style/SectionHeader"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:drawableStart="@drawable/ic_tune"
-                        android:text="@string/appearance_section" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical">
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/true_black_switch"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="@string/true_black_label" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            style="@style/SectionCard"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp">
+                android:text="@string/app_section" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_horizontal"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingBottom="16dp">
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/backup_section_label"
-                    style="@style/SectionHeader"
+                    style="@style/GroupHeader"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:drawableStart="@drawable/ic_file_download"
-                    android:text="@string/backup_section" />
+                    android:text="@string/appearance_section" />
 
-                <LinearLayout
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/true_black_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/true_black_label" />
+
+                <com.google.android.material.divider.MaterialDivider
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
+                    android:layout_marginTop="16dp" />
 
-                    <TextView
-                        android:id="@+id/backup_status_text"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:gravity="center_horizontal"
-                        android:textSize="14sp" />
+                <TextView
+                    style="@style/GroupHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/backup_section" />
 
-                    <Button
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:id="@+id/backup_folder_button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:minWidth="220dp"
-                        android:text="@string/backup_folder_button" />
+                <TextView
+                    android:id="@+id/backup_status_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.8"
+                    android:gravity="center"
+                    android:textSize="13sp" />
 
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/backup_on_start_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/backup_on_start_label" />
+                <Button
+                    android:id="@+id/backup_folder_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_folder"
+                    app:iconPadding="8dp"
+                    android:text="@string/backup_folder_button" />
 
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/backup_on_stop_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/backup_on_stop_label" />
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/backup_on_start_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/backup_on_start_label" />
 
-                    <Button
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:id="@+id/backup_now_button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:minWidth="220dp"
-                        android:text="@string/backup_now_button" />
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/backup_on_stop_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:text="@string/backup_on_stop_label" />
 
-                    <Button
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:id="@+id/backup_restore_button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:minWidth="220dp"
-                        android:text="@string/backup_restore_button" />
-                </LinearLayout>
+                <Button
+                    android:id="@+id/backup_now_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_file_download"
+                    app:iconPadding="8dp"
+                    android:text="@string/backup_now_button" />
+
+                <Button
+                    android:id="@+id/backup_restore_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_history"
+                    app:iconPadding="8dp"
+                    android:text="@string/backup_restore_button" />
+
+                <com.google.android.material.divider.MaterialDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" />
+
+                <TextView
+                    style="@style/GroupHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/updates_group" />
+
+                <TextView
+                    android:id="@+id/update_status_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.8"
+                    android:gravity="center"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/update_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="240dp"
+                    app:icon="@drawable/ic_system_update"
+                    app:iconPadding="8dp"
+                    android:text="@string/check_update_button" />
+
+            </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -1432,75 +1426,70 @@
                 android:layout_marginTop="16dp"
                 android:text="@string/live_section" />
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/live_readings_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textSize="14sp" />
+
                 <LinearLayout
+                    android:id="@+id/live_waveform_box"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-            <TextView
-                android:id="@+id/live_readings_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textSize="14sp" />
+                    <TextView
+                        android:id="@+id/live_waveform_header_text"
+                        style="@style/GroupHeader"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="0dp"
+                        android:text="@string/live_waveform_header" />
 
-            <LinearLayout
-                android:id="@+id/live_waveform_box"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/live_waveform_header_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:alpha="0.7"
-                    android:gravity="end"
-                    android:text="@string/live_waveform_header"
-                    android:textSize="12sp" />
-
-                <net.webstas.sleepsense.WaveformView
-                    android:id="@+id/live_waveform"
-                    android:layout_width="match_parent"
-                    android:layout_height="64dp"
-                    android:contentDescription="@string/live_waveform"
-                    android:layout_marginTop="2dp" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/chest_rate_box"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/chest_rate_header_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:alpha="0.7"
-                    android:gravity="end"
-                    android:text="@string/chest_rate_header"
-                    android:textSize="12sp" />
-
-                <net.webstas.sleepsense.ChestRateView
-                    android:id="@+id/chest_rate_view"
-                    android:layout_width="match_parent"
-                    android:layout_height="120dp"
-                    android:contentDescription="@string/chest_rate_graph"
-                    android:layout_marginTop="2dp" />
-
-            </LinearLayout>
-
-            </LinearLayout>
+                    <net.webstas.sleepsense.WaveformView
+                        android:id="@+id/live_waveform"
+                        android:layout_width="match_parent"
+                        android:layout_height="64dp"
+                        android:layout_marginTop="4dp"
+                        android:contentDescription="@string/live_waveform" />
                 </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/chest_rate_box"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/chest_rate_header_text"
+                        style="@style/GroupHeader"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="0dp"
+                        android:text="@string/chest_rate_header" />
+
+                    <net.webstas.sleepsense.ChestRateView
+                        android:id="@+id/chest_rate_view"
+                        android:layout_width="match_parent"
+                        android:layout_height="120dp"
+                        android:layout_marginTop="4dp"
+                        android:contentDescription="@string/chest_rate_graph" />
+                </LinearLayout>
+
+            </LinearLayout>
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
-        
 
         </LinearLayout>
 

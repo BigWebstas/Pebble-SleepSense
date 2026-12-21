@@ -170,7 +170,7 @@ class MainActivity : AppCompatActivity() {
                 refreshTracking()
             }
         }
-        id<Button>(R.id.alarm_time_button).setOnClickListener { chooseAlarmTime() }
+        id<TextView>(R.id.alarm_time_text).setOnClickListener { chooseAlarmTime() }
         id<MaterialSwitch>(R.id.alarm_enabled_switch).apply {
             isChecked = PhoneAlarmSync.isAlarmEnabled(this@MainActivity)
             setOnCheckedChangeListener { _, on ->
@@ -374,6 +374,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        (id<android.widget.ImageView>(R.id.app_logo).drawable as? android.graphics.drawable.Animatable)?.start() // the moon logo
         // Off again if the user came back from the settings page without granting access
         id<MaterialSwitch>(R.id.bedtime_switch).isChecked = BedtimeMode.isEnabled(this) && BedtimeMode.hasAccess(this)
         refreshNoise()
@@ -398,6 +399,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        stopAlarmClock()
+        (id<android.widget.ImageView>(R.id.app_logo).drawable as? android.graphics.drawable.Animatable)?.stop()
         handler.removeCallbacks(refreshLoop)
         handler.removeCallbacks(waveformLoop)
         stopDotPulses()
@@ -552,16 +555,79 @@ class MainActivity : AppCompatActivity() {
     }
 
     // The alarm time can be set here only while the phone's own alarm isn't being followed
-    private fun refreshAlarmSettings() {
-        id<Button>(R.id.alarm_time_button).apply {
-            val synced = PhoneAlarmSync.isEnabled(this@MainActivity)
-            isEnabled = !synced
-            text = if (synced) getString(R.string.alarm_time_synced) else getString(
-                R.string.alarm_time_button,
-                PhoneAlarmSync.customAlarm(this@MainActivity)?.let { "%02d:%02d".format(it.first, it.second) }
-                    ?: getString(R.string.alarm_time_none),
-            )
+    /** The big time at the top of the Alarm card, the line under it, and the ringing clock. */
+    private fun refreshAlarmFace() {
+        val synced = PhoneAlarmSync.isEnabled(this)
+        val on = PhoneAlarmSync.isAlarmEnabled(this)
+        val alarm = PhoneAlarmSync.phoneAlarm(this)
+        val clock = alarm?.let { "%02d:%02d".format(it.first, it.second) }
+        id<TextView>(R.id.alarm_time_text).apply {
+            text = clock ?: getString(R.string.alarm_time_empty)
+            isEnabled = !synced // the phone's alarm is changed in the Clock app
+            alpha = if (on && alarm != null) 1f else 0.5f
+            contentDescription = getString(R.string.alarm_time_description, clock ?: getString(R.string.alarm_time_none))
         }
+        val window = PhoneAlarmSync.smartWindowMinutes(this)
+        id<TextView>(R.id.alarm_detail_text).text = when {
+            alarm == null -> getString(if (synced) R.string.alarm_detail_synced else R.string.alarm_detail_none)
+            !on -> getString(R.string.alarm_detail_off)
+            else -> {
+                val now = java.time.LocalDateTime.now()
+                var at = now.toLocalDate().atTime(alarm.first, alarm.second)
+                if (!at.isAfter(now)) at = at.plusDays(1)
+                val left = java.time.Duration.between(now, at).toMinutes() + 1 // "in 0 min" reads oddly
+                val parts = mutableListOf(getString(R.string.alarm_detail_rings,
+                    if (left >= 60) getString(R.string.duration_h_min, left / 60, left % 60) else getString(R.string.duration_min, left)))
+                if (window != null && window > 0) {
+                    val from = at.minusMinutes(window.toLong())
+                    parts += getString(R.string.alarm_detail_smart, "%02d:%02d".format(from.hour, from.minute))
+                }
+                parts.joinToString(" · ") + "\n" + getString(if (synced) R.string.alarm_detail_synced else R.string.alarm_detail_tap)
+            }
+        }
+        if (on && alarm != null) startAlarmClock() else stopAlarmClock()
+    }
+
+    // A short ring (a wobble with a little bounce) every few seconds while the alarm is on
+    private var alarmClockAnim: ObjectAnimator? = null
+
+    private fun startAlarmClock() {
+        val icon = id<android.widget.ImageView>(R.id.alarm_clock_icon)
+        icon.animate().alpha(1f).setDuration(200).start()
+        if (alarmClockAnim != null || !android.animation.ValueAnimator.areAnimatorsEnabled()) return
+        icon.post { icon.pivotX = icon.width / 2f; icon.pivotY = icon.height * 0.55f } // turns about the clock face
+        alarmClockAnim = ObjectAnimator.ofPropertyValuesHolder(
+            icon,
+            PropertyValuesHolder.ofFloat(View.ROTATION, 0f, -16f, 16f, -14f, 14f, -10f, 10f, -5f, 5f, 0f),
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.1f, 1.1f, 1f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.1f, 1.1f, 1f),
+        ).apply {
+            duration = 900
+            startDelay = 600
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (cancelled) return
+                    startDelay = 3_500
+                    start()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun stopAlarmClock() {
+        alarmClockAnim?.cancel()
+        alarmClockAnim = null
+        id<android.widget.ImageView>(R.id.alarm_clock_icon).apply {
+            rotation = 0f; scaleX = 1f; scaleY = 1f
+            alpha = if (PhoneAlarmSync.isAlarmEnabled(this@MainActivity)) 1f else 0.4f
+        }
+    }
+
+    private fun refreshAlarmSettings() {
+        refreshAlarmFace()
         val snooze = PhoneAlarmSync.snoozeMinutes(this)
         id<Button>(R.id.snooze_button).text = getString(
             R.string.snooze_button,
@@ -1166,8 +1232,8 @@ class MainActivity : AppCompatActivity() {
         val last = BackupPrefs.last(this)
         id<TextView>(R.id.backup_status_text).text = when {
             folder == null -> getString(R.string.backup_status_none)
-            last == null -> getString(R.string.backup_status_folder, Uri.decode(folder.lastPathSegment ?: folder.toString()))
-            else -> getString(R.string.backup_status_folder, Uri.decode(folder.lastPathSegment ?: folder.toString())) + "\n" +
+            last == null -> getString(R.string.backup_status_folder, Uri.decode(folder.lastPathSegment ?: folder.toString()).substringAfter(':'))
+            else -> getString(R.string.backup_status_folder, Uri.decode(folder.lastPathSegment ?: folder.toString()).substringAfter(':')) + "\n" +
                 getString(R.string.backup_status_last, android.text.format.DateUtils.getRelativeTimeSpanString(last.first), last.second)
         }
     }
