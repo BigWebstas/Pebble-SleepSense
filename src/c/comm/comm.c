@@ -232,6 +232,31 @@ static void prv_schedule_retry(void) {
   s_retry_ms = s_retry_ms * 2 > RETRY_MAX_MS ? RETRY_MAX_MS : s_retry_ms * 2;
 }
 
+// Whether the app is in front or covered (by a notification, say), so the phone can show it live
+static bool s_focus_unsent = false;
+static bool s_in_focus = true;
+static AppTimer *s_focus_timer = NULL;
+
+static void prv_send_focus(void *context) {
+  s_focus_timer = NULL;
+  if (!s_focus_unsent) return;
+  DictionaryIterator *out_iter;
+  if (app_message_outbox_begin(&out_iter) == APP_MSG_OK && out_iter) {
+    dict_write_uint8(out_iter, MESSAGE_KEY_WATCH_FOCUS, s_in_focus ? 1 : 0);
+    if (app_message_outbox_send() == APP_MSG_OK) {
+      s_focus_unsent = false;
+      return;
+    }
+  }
+  s_focus_timer = app_timer_register(500, prv_send_focus, NULL); // the outbox was busy: shortly again
+}
+
+static void prv_focus_changed(bool in_focus) {
+  s_in_focus = in_focus;
+  s_focus_unsent = true;
+  if (!s_focus_timer) prv_send_focus(NULL);
+}
+
 static void prv_connection_changed(bool connected) {
   APP_LOG(APP_LOG_LEVEL_INFO, "Phone %s", connected ? "connected" : "disconnected");
   if (s_retry_timer) {
@@ -295,10 +320,16 @@ void comm_init(void) {
 
   s_synced_until = persist_exists(PERSIST_KEY_SYNCED) ? (time_t)persist_read_int(PERSIST_KEY_SYNCED) : 0;
   connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler = prv_connection_changed });
+  app_focus_service_subscribe_handlers((AppFocusHandlers){ .did_focus = prv_focus_changed });
 }
 
 void comm_deinit(void) {
   connection_service_unsubscribe();
+  app_focus_service_unsubscribe();
+  if (s_focus_timer) {
+    app_timer_cancel(s_focus_timer);
+    s_focus_timer = NULL;
+  }
   app_message_deregister_callbacks();
   if (s_retry_timer) {
     app_timer_cancel(s_retry_timer);

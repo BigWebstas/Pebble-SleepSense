@@ -29,6 +29,7 @@ import kotlin.concurrent.thread
 private const val TAG = "AlarmBridgeService"
 const val ALARM_BRIDGE_PORT = 8765
 private const val BIND_RETRY_MS = 5_000L
+private const val COMMAND_HOLD_MS = 8_000L
 private const val MAX_BODY = 5 * 1024 * 1024 // a month of history is ~150 KB
 
 /**
@@ -144,7 +145,14 @@ class AlarmBridgeService : Service() {
 
         val (status, body) = when {
             request.startsWith("GET /command") -> {
-                val update = Commands.await(25_000)
+                WatchPresence.pollStarted(this)
+                val update = try {
+                    // Under 10 s: the Pebble app drops a request it has waited on that long, and the JS then waits 15 s
+                    // before asking again, which left commands unheard for up to 15 s at a time
+                    Commands.await(COMMAND_HOLD_MS) { hungUp(client, input) }
+                } finally {
+                    WatchPresence.pollEnded(this)
+                }
                 val breathing = update.breathing?.let { ""","breathing":$it""" } ?: ""
                 "200 OK" to """{"cmd":"${update.command}"$breathing}"""
             }
@@ -172,6 +180,7 @@ class AlarmBridgeService : Service() {
                     val heard = Regex("heard=(\\d+)").find(request)?.groupValues?.get(1)?.toLongOrNull()
                     if (heard != null && heard > 180 && isTracking) Log.w(TAG, "watch not heard for $heard s (Bluetooth link down?)")
                     WidgetState.noteHeard(this, heard)
+                    WidgetState.noteFocus(this, Regex("focus=(\\d)").find(request)?.groupValues?.get(1)?.let { it == "1" })
                     WidgetState.note(this, isTracking, since)
                     if (isTracking && !wasTracking) {
                         onTrackingStarted()
@@ -244,6 +253,24 @@ class AlarmBridgeService : Service() {
             if (body.contains("\"stop\"")) Commands.queueStop()
             if (body.contains("chest-start")) Commands.queueChestStart()
             if (body.contains("chest-stop")) Commands.queueChestStop()
+        }
+    }
+
+    // True once the other end has closed the connection (its watch app closed): a read then gives end of stream
+    private fun hungUp(client: Socket, input: java.io.InputStream): Boolean {
+        val before = client.soTimeout
+        return try {
+            client.soTimeout = 1
+            val b = input.read()
+            if (b < 0) Log.i(TAG, "command poll: end of stream")
+            b < 0
+        } catch (e: java.net.SocketTimeoutException) {
+            false
+        } catch (e: java.io.IOException) {
+            Log.i(TAG, "command poll: $e")
+            true
+        } finally {
+            runCatching { client.soTimeout = before }
         }
     }
 

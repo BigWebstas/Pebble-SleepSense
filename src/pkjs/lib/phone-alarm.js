@@ -23,6 +23,9 @@ function fetchPhoneAlarm(callback, status) {
     if (status.duration !== null && status.duration !== undefined) {
       query += '&duration=' + status.duration;
     }
+    if (status.focus !== undefined) {
+      query += '&focus=' + (status.focus ? 1 : 0);
+    }
     if (status.quiet !== null && status.quiet !== undefined) {
       query += '&quiet=' + (status.quiet ? 1 : 0);
     }
@@ -60,7 +63,7 @@ function fetchPhoneAlarm(callback, status) {
   xhr.send();
 }
 
-// Waits (up to ~25 s, held open by the app) for a command from the phone: "start", "stop" or "none",
+// Waits (up to ~8 s, held open by the app; the Pebble app drops requests after 10 s) for a command from the phone: "start", "stop" or "none",
 // and the breathing rate from the chest samples when there is a new one
 function waitForCommand(callback) {
   var xhr = new XMLHttpRequest();

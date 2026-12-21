@@ -66,7 +66,8 @@
       "CHEST_SAMPLES",
       "BREATHING_RATE",
       "STATUS_RATING_PENDING",
-      "BACKFILL_SAMPLES"
+      "BACKFILL_SAMPLES",
+      "WATCH_FOCUS"
     ],
     "resources": {
       "media": [

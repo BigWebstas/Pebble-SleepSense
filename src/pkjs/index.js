@@ -18,6 +18,7 @@ var outboxBusy = false;
 var outboxTimer = null;
 var OUTBOX_KEEP_MS = 10 * 60000;
 var lastHeardFromWatch = 0; // when the watch last sent anything (ms)
+var watchFocused = true; // the watch app is in front (false: a notification or menu covers it)
 
 function shortLived(dict) {
   return dict.PHONE_SOUND_SAMPLE !== undefined || dict.BREATHING_RATE !== undefined;
@@ -201,6 +202,7 @@ function trackingStatus() {
     quiet: watchQuietTime,
     rating: watchRatingPending,
     heard: lastHeardFromWatch,
+    focus: watchFocused,
     window: parseInt(localStorage.getItem("smart_win"), 10) || null
   };
 }
@@ -380,6 +382,8 @@ function syncPhoneAlarm() {
 Pebble.addEventListener("ready", function(e) {
   console.log("SleepSense PKJS: Ready");
 
+  // Tell the app at once that the watch app is open (the full sync below waits for the startup message)
+  reportStatus();
   // First check after the startup message above has gone out, then every minute while open
   setTimeout(syncPhoneAlarm, 4000);
   listenForCommands();
@@ -422,6 +426,13 @@ Pebble.addEventListener("appmessage", function(e) {
   lastHeardFromWatch = Date.now();
   if (quietFor > 120000) console.log("SleepSense PKJS: Watch back after " + Math.round(quietFor / 1000) + " s");
   if (outboxTimer) pumpOutbox(); // it can hear us again: don't wait out the retry pause
+  var focusVal = getDictValue(dict, "WATCH_FOCUS", 10035);
+  if (focusVal !== undefined) {
+    watchFocused = focusVal !== 0;
+    console.log("SleepSense PKJS: Watch app " + (watchFocused ? "in front" : "covered"));
+    reportStatus();
+    return;
+  }
   if (backfillBytes !== undefined) {
     var late = readBackfill(backfillBytes);
     var added = sleepHistory.backfill(late.start, late.end, late.minutes);

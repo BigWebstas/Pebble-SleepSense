@@ -15,6 +15,7 @@ object WidgetState {
     private const val ALIVE_MS = 150_000L      // check-ins come every 60 s
     private const val STARTING_MS = 60_000L    // how long "Starting..." is shown after a tap
     private const val LINK_LOST_SEC = 180L     // a tracking watch sends every minute
+    private const val TRACKING_GRACE_MS = 10 * 60_000L
 
     /**
      * True while the bridge can't listen on its port because another app already does. Held in
@@ -52,14 +53,32 @@ object WidgetState {
     /** When the watch started tracking, as it last reported (0 if never). */
     fun since(context: Context) = prefs(context).getLong("since", 0)
 
+    /**
+     * Whether the watch app is open right now. While it is, its JavaScript always holds a request open here
+     * ([WatchPresence]), so this follows it within seconds; before the first such request since the app started,
+     * the minute check-ins decide.
+     */
     fun watchAppOpen(context: Context, now: Long = System.currentTimeMillis()) =
-        now - prefs(context).getLong("seen", 0) < ALIVE_MS
+        if (WatchPresence.known) WatchPresence.isOpen(now) else now - prefs(context).getLong("seen", 0) < ALIVE_MS
+
+    /** The watch app is open but something covers it (a notification, a menu). */
+    fun watchAppCovered(context: Context, now: Long = System.currentTimeMillis()) =
+        watchAppOpen(context, now) && !prefs(context).getBoolean("focus", true)
+
+    fun noteFocus(context: Context, focused: Boolean?) {
+        if (focused != null) prefs(context).edit { putBoolean("focus", focused) }
+    }
 
     /** Whether the watch last said it was tracking, even if it has not checked in since (the watch app may be closed). */
     fun lastReportedTracking(context: Context) = prefs(context).getBoolean("tracking", false)
 
+    /**
+     * The watch is tracking: it said so, and its app is open or closed only for a few minutes (the watch opens it
+     * again by itself a few minutes after it closes during a night).
+     */
     fun tracking(context: Context, now: Long = System.currentTimeMillis()) =
-        watchAppOpen(context, now) && prefs(context).getBoolean("tracking", false)
+        prefs(context).getBoolean("tracking", false) &&
+            (watchAppOpen(context, now) || now - prefs(context).getLong("seen", 0) < TRACKING_GRACE_MS)
 
     /** True shortly after a start request: a check-in that still says "not tracking" means it was lost. */
     fun startRequestedRecently(context: Context, now: Long = System.currentTimeMillis()) =
@@ -78,12 +97,48 @@ object WidgetState {
         return when {
             // No check-in can arrive then, which would otherwise read as "Watch app closed"
             bridgeBlocked -> "Another app uses port $ALARM_BRIDGE_PORT" to "It blocks the watch link"
+            tracking(context, now) && !watchAppOpen(context, now) -> "Tracking, watch app closed" to alarm
             tracking(context, now) && watchOutOfReach(context, now) -> "Tracking, watch out of reach" to alarm
             tracking(context, now) -> ("Tracking sleep" + if (since > 0) " since ${clock(since)}" else "") to alarm
             starting(context, now) -> "Starting..." to alarm
-            watchAppOpen(context, now) -> "Not tracking" to alarm
+            watchAppCovered(context, now) -> "Watch app open, behind a notification" to alarm
+            watchAppOpen(context, now) -> "Watch app open, not tracking" to alarm
             else -> "Watch app closed" to alarm
         }
+    }
+}
+
+/**
+ * Whether the watch app is open, live: its JavaScript runs only while the app is open and always holds a
+ * GET /command open here (asking again 0.1 s after each answer). The bridge counts the requests held, and
+ * notices a dropped one within a second (see [Commands.await]), so a closed watch app shows within seconds.
+ */
+object WatchPresence {
+    private const val GRACE_MS = 4_000L // between one request and the next, and for a request that was cut off
+    private val held = java.util.concurrent.atomic.AtomicInteger(0)
+    @Volatile private var lastEnd = 0L
+    @Volatile var known = false // a request has come since the app started
+        private set
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    fun isOpen(now: Long = System.currentTimeMillis()) = held.get() > 0 || now - lastEnd < GRACE_MS
+
+    fun pollStarted(context: Context) {
+        val was = known && isOpen()
+        held.incrementAndGet()
+        known = true
+        if (!was) changed(context, true)
+    }
+
+    fun pollEnded(context: Context) {
+        held.decrementAndGet()
+        lastEnd = System.currentTimeMillis()
+        main.postDelayed({ if (!isOpen()) changed(context, false) }, GRACE_MS + 100)
+    }
+
+    private fun changed(context: Context, open: Boolean) {
+        android.util.Log.i("WatchPresence", "watch app " + if (open) "open" else "closed")
+        SleepWidgetProvider.refreshAll(context)
     }
 }
 
@@ -129,14 +184,15 @@ object Commands {
      * (command "none" if nothing). Only the newest poll can take them: an older one (its client gone, e.g. the
      * watch app closed) gives up as soon as a newer poll arrives, so it can't swallow a command.
      */
-    fun await(timeoutMs: Long): Update = synchronized(lock) {
+    fun await(timeoutMs: Long, gone: () -> Boolean = { false }): Update = synchronized(lock) {
         val mine = ++newestPoll
         lock.notifyAll()
         val deadline = System.currentTimeMillis() + timeoutMs
         while (pending == null && breathing == null) {
             val left = deadline - System.currentTimeMillis()
             if (left <= 0 || newestPoll != mine) return Update("none", null)
-            lock.wait(left)
+            lock.wait(minOf(left, 1_000))
+            if (pending == null && breathing == null && gone()) return Update("none", null) // the caller hung up
         }
         if (newestPoll != mine) return Update("none", null)
         val update = Update(pending ?: "none", breathing)
